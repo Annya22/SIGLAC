@@ -365,6 +365,22 @@
 
         @endif
 
+        {{-- GESTIÓN DE SOLICITUDES --}}
+        @if (auth()->user()->hasPermission('solicitudes.ver'))
+
+            <div class="sidebar-section">
+
+                <a
+                    href="{{ route('solicitudes.index') }}"
+                    class="{{ request()->routeIs('solicitudes.*') ? 'active' : '' }}"
+                >
+                    Gestión de solicitudes
+                </a>
+
+            </div>
+
+        @endif
+
         {{-- SEGURIDAD --}}
         @if (
             auth()->user()->hasPermission('usuarios.ver') ||

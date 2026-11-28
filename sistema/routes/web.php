@@ -13,15 +13,28 @@ use App\Http\Controllers\InstitucionEducativaController;
 use App\Http\Controllers\NivelController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SolicitudController;
 use App\Http\Controllers\SubsanacionController;
 use App\Http\Controllers\TipoActaController;
 use App\Http\Controllers\UbicacionController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| Ruta principal
+|--------------------------------------------------------------------------
+*/
+
 Route::get('/', function () {
     return redirect()->route('login');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Autenticación de usuarios
+|--------------------------------------------------------------------------
+*/
 
 Route::middleware('guest')->group(function () {
 
@@ -32,6 +45,12 @@ Route::middleware('guest')->group(function () {
         ->name('login.authenticate');
 
 });
+
+/*
+|--------------------------------------------------------------------------
+| Rutas protegidas del sistema SIGLAC
+|--------------------------------------------------------------------------
+*/
 
 Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
@@ -553,6 +572,196 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
     )
         ->middleware('permiso:busquedas.ver')
         ->name('busqueda.index');
+
+    /*
+    |--------------------------------------------------------------------------
+    | MÓDULO 7 - GESTIÓN DE SOLICITUDES
+    |--------------------------------------------------------------------------
+    */
+
+    // Listado de solicitudes.
+
+    Route::get(
+        '/solicitudes',
+        [SolicitudController::class, 'index']
+    )
+        ->middleware('permiso:solicitudes.ver')
+        ->name('solicitudes.index');
+
+    // Formulario de registro.
+
+    Route::get(
+        '/solicitudes/crear',
+        [SolicitudController::class, 'create']
+    )
+        ->middleware('permiso:solicitudes.crear')
+        ->name('solicitudes.create');
+
+    // Registrar solicitud.
+
+    Route::post(
+        '/solicitudes',
+        [SolicitudController::class, 'store']
+    )
+        ->middleware('permiso:solicitudes.crear')
+        ->name('solicitudes.store');
+
+    // Ficha individual de solicitud.
+
+    Route::get(
+        '/solicitudes/{solicitud}',
+        [SolicitudController::class, 'show']
+    )
+        ->middleware('permiso:solicitudes.ver')
+        ->name('solicitudes.show');
+
+    // Formulario de edición.
+
+    Route::get(
+        '/solicitudes/{solicitud}/editar',
+        [SolicitudController::class, 'edit']
+    )
+        ->middleware('permiso:solicitudes.editar')
+        ->name('solicitudes.edit');
+
+    // Actualizar registros identificados.
+
+    Route::put(
+        '/solicitudes/{solicitud}',
+        [SolicitudController::class, 'update']
+    )
+        ->middleware('permiso:solicitudes.editar')
+        ->name('solicitudes.update');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Observaciones de seguimiento
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post(
+        '/solicitudes/{solicitud}/observaciones',
+        [SolicitudController::class, 'registrarObservacion']
+    )
+        ->middleware('permiso:solicitudes.registrar_observacion')
+        ->name('solicitudes.observaciones.store');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cambio de estado
+    |--------------------------------------------------------------------------
+    */
+
+    Route::patch(
+        '/solicitudes/{solicitud}/estado',
+        [SolicitudController::class, 'cambiarEstado']
+    )
+        ->middleware('permiso:solicitudes.cambiar_estado')
+        ->name('solicitudes.cambiar-estado');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cierre de solicitudes
+    |--------------------------------------------------------------------------
+    */
+
+    Route::patch(
+        '/solicitudes/{solicitud}/cerrar',
+        [SolicitudController::class, 'cerrarSolicitud']
+    )
+        ->middleware('permiso:solicitudes.cambiar_estado')
+        ->name('solicitudes.cerrar');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reapertura de solicitudes
+    |--------------------------------------------------------------------------
+    */
+
+    Route::patch(
+        '/solicitudes/{solicitud}/reabrir',
+        [SolicitudController::class, 'reabrirSolicitud']
+    )
+        ->middleware('permiso:solicitudes.cambiar_estado')
+        ->name('solicitudes.reabrir');
+
+    /*
+    |--------------------------------------------------------------------------
+    | MÓDULO 7.21 - VINCULACIÓN DE ACTAS HISTÓRICAS
+    |--------------------------------------------------------------------------
+    */
+
+    // Buscar y seleccionar actas históricas.
+
+    Route::get(
+        '/solicitudes/{solicitud}/actas',
+        [SolicitudController::class, 'buscarActas']
+    )
+        ->middleware('permiso:solicitudes.vincular_documentos')
+        ->name('solicitudes.actas.buscar');
+
+    // Vincular o reactivar un acta histórica.
+
+    Route::post(
+        '/solicitudes/{solicitud}/actas',
+        [SolicitudController::class, 'vincularActa']
+    )
+        ->middleware('permiso:solicitudes.vincular_documentos')
+        ->name('solicitudes.actas.vincular');
+
+    // Desvincular un acta histórica.
+
+    Route::patch(
+        '/solicitudes/{solicitud}/actas/{solicitudActa}/desvincular',
+        [SolicitudController::class, 'desvincularActa']
+    )
+        ->middleware('permiso:solicitudes.vincular_documentos')
+        ->name('solicitudes.actas.desvincular');
+
+    /*
+    |--------------------------------------------------------------------------
+    | MÓDULO 7.22 - VINCULACIÓN DE SUBSANACIONES
+    |--------------------------------------------------------------------------
+    */
+
+    /*
+    |--------------------------------------------------------------------------
+    | Búsqueda y selección de subsanaciones
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get(
+        '/solicitudes/{solicitud}/subsanaciones',
+        [SolicitudController::class, 'buscarSubsanaciones']
+    )
+        ->middleware('permiso:solicitudes.vincular_documentos')
+        ->name('solicitudes.subsanaciones.buscar');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Vinculación y reactivación de subsanaciones
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post(
+        '/solicitudes/{solicitud}/subsanaciones',
+        [SolicitudController::class, 'vincularSubsanacion']
+    )
+        ->middleware('permiso:solicitudes.vincular_documentos')
+        ->name('solicitudes.subsanaciones.vincular');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Desvinculación de subsanaciones
+    |--------------------------------------------------------------------------
+    */
+
+    Route::patch(
+        '/solicitudes/{solicitud}/subsanaciones/{solicitudSubsanacion}/desvincular',
+        [SolicitudController::class, 'desvincularSubsanacion']
+    )
+        ->middleware('permiso:solicitudes.vincular_documentos')
+        ->name('solicitudes.subsanaciones.desvincular');
 
     /*
     |--------------------------------------------------------------------------

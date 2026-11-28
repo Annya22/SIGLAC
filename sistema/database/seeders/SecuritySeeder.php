@@ -486,6 +486,49 @@ class SecuritySeeder extends Seeder
                 'descripcion' => 'Permite buscar documentos históricos y consultar su ubicación física.',
             ],
 
+            /*
+            |--------------------------------------------------------------------------
+            | MÓDULO 7 - GESTIÓN DE SOLICITUDES
+            |--------------------------------------------------------------------------
+            */
+
+            [
+                'nombre' => 'Ver solicitudes',
+                'slug' => 'solicitudes.ver',
+                'modulo' => 'Gestión de solicitudes',
+                'descripcion' => 'Permite consultar las solicitudes registradas y su seguimiento.',
+            ],
+            [
+                'nombre' => 'Crear solicitudes',
+                'slug' => 'solicitudes.crear',
+                'modulo' => 'Gestión de solicitudes',
+                'descripcion' => 'Permite registrar nuevas solicitudes de búsqueda documental.',
+            ],
+            [
+                'nombre' => 'Editar solicitudes',
+                'slug' => 'solicitudes.editar',
+                'modulo' => 'Gestión de solicitudes',
+                'descripcion' => 'Permite modificar los datos de las solicitudes registradas.',
+            ],
+            [
+                'nombre' => 'Cambiar estado de solicitudes',
+                'slug' => 'solicitudes.cambiar_estado',
+                'modulo' => 'Gestión de solicitudes',
+                'descripcion' => 'Permite actualizar el estado de atención de una solicitud.',
+            ],
+            [
+                'nombre' => 'Vincular documentos a solicitudes',
+                'slug' => 'solicitudes.vincular_documentos',
+                'modulo' => 'Gestión de solicitudes',
+                'descripcion' => 'Permite relacionar actas y subsanaciones localizadas con una solicitud.',
+            ],
+            [
+                'nombre' => 'Registrar observaciones de solicitudes',
+                'slug' => 'solicitudes.registrar_observacion',
+                'modulo' => 'Gestión de solicitudes',
+                'descripcion' => 'Permite registrar observaciones e incidencias durante la atención de una solicitud.',
+            ],
+
         ];
 
         /*
