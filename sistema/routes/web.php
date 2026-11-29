@@ -12,6 +12,7 @@ use App\Http\Controllers\GradoController;
 use App\Http\Controllers\InstitucionEducativaController;
 use App\Http\Controllers\NivelController;
 use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SolicitudController;
 use App\Http\Controllers\SubsanacionController;
@@ -66,7 +67,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Usuarios
+    | MÓDULO 1 - Usuarios
     |--------------------------------------------------------------------------
     */
 
@@ -158,7 +159,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Instituciones educativas
+    | MÓDULO 2 - Instituciones educativas
     |--------------------------------------------------------------------------
     */
 
@@ -278,7 +279,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Tipos de acta
+    | MÓDULO 3 - Tipos de acta
     |--------------------------------------------------------------------------
     */
 
@@ -308,7 +309,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Ubicaciones
+    | Ubicaciones físicas
     |--------------------------------------------------------------------------
     */
 
@@ -395,7 +396,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Asignaturas
+    | MÓDULO 4 - Asignaturas
     |--------------------------------------------------------------------------
     */
 
@@ -473,76 +474,49 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Subsanaciones
+    | Subsanaciones académicas
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/subsanaciones',
-        [SubsanacionController::class, 'index']
-    )
+    Route::get('/subsanaciones', [SubsanacionController::class, 'index'])
         ->middleware('permiso:subsanaciones.ver')
         ->name('subsanaciones.index');
 
-    Route::get(
-        '/subsanaciones/crear',
-        [SubsanacionController::class, 'create']
-    )
+    Route::get('/subsanaciones/crear', [SubsanacionController::class, 'create'])
         ->middleware('permiso:subsanaciones.crear')
         ->name('subsanaciones.create');
 
-    Route::post(
-        '/subsanaciones',
-        [SubsanacionController::class, 'store']
-    )
+    Route::post('/subsanaciones', [SubsanacionController::class, 'store'])
         ->middleware('permiso:subsanaciones.crear')
         ->name('subsanaciones.store');
 
-    Route::get(
-        '/subsanaciones/{subsanacion}/editar',
-        [SubsanacionController::class, 'edit']
-    )
+    Route::get('/subsanaciones/{subsanacion}/editar', [SubsanacionController::class, 'edit'])
         ->middleware('permiso:subsanaciones.editar')
         ->name('subsanaciones.edit');
 
-    Route::put(
-        '/subsanaciones/{subsanacion}',
-        [SubsanacionController::class, 'update']
-    )
+    Route::put('/subsanaciones/{subsanacion}', [SubsanacionController::class, 'update'])
         ->middleware('permiso:subsanaciones.editar')
         ->name('subsanaciones.update');
 
-    Route::patch(
-        '/subsanaciones/{subsanacion}/estado',
-        [SubsanacionController::class, 'cambiarEstado']
-    )
+    Route::patch('/subsanaciones/{subsanacion}/estado', [SubsanacionController::class, 'cambiarEstado'])
         ->middleware('permiso:subsanaciones.cambiar_estado')
         ->name('subsanaciones.cambiar-estado');
 
     /*
     |--------------------------------------------------------------------------
-    | Digitalización documental
+    | MÓDULO 5 - Digitalización documental
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/digitalizaciones',
-        [DigitalizacionController::class, 'index']
-    )
+    Route::get('/digitalizaciones', [DigitalizacionController::class, 'index'])
         ->middleware('permiso:digitalizaciones.ver')
         ->name('digitalizaciones.index');
 
-    Route::get(
-        '/digitalizaciones/crear',
-        [DigitalizacionController::class, 'create']
-    )
+    Route::get('/digitalizaciones/crear', [DigitalizacionController::class, 'create'])
         ->middleware('permiso:digitalizaciones.crear')
         ->name('digitalizaciones.create');
 
-    Route::post(
-        '/digitalizaciones',
-        [DigitalizacionController::class, 'store']
-    )
+    Route::post('/digitalizaciones', [DigitalizacionController::class, 'store'])
         ->middleware('permiso:digitalizaciones.crear')
         ->name('digitalizaciones.store');
 
@@ -562,74 +536,41 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 6 - BÚSQUEDA Y LOCALIZACIÓN
+    | MÓDULO 6 - Búsqueda y localización
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/busqueda',
-        [BusquedaController::class, 'index']
-    )
+    Route::get('/busqueda', [BusquedaController::class, 'index'])
         ->middleware('permiso:busquedas.ver')
         ->name('busqueda.index');
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 7 - GESTIÓN DE SOLICITUDES
+    | MÓDULO 7 - Gestión de solicitudes
     |--------------------------------------------------------------------------
     */
 
-    // Listado de solicitudes.
-
-    Route::get(
-        '/solicitudes',
-        [SolicitudController::class, 'index']
-    )
+    Route::get('/solicitudes', [SolicitudController::class, 'index'])
         ->middleware('permiso:solicitudes.ver')
         ->name('solicitudes.index');
 
-    // Formulario de registro.
-
-    Route::get(
-        '/solicitudes/crear',
-        [SolicitudController::class, 'create']
-    )
+    Route::get('/solicitudes/crear', [SolicitudController::class, 'create'])
         ->middleware('permiso:solicitudes.crear')
         ->name('solicitudes.create');
 
-    // Registrar solicitud.
-
-    Route::post(
-        '/solicitudes',
-        [SolicitudController::class, 'store']
-    )
+    Route::post('/solicitudes', [SolicitudController::class, 'store'])
         ->middleware('permiso:solicitudes.crear')
         ->name('solicitudes.store');
 
-    // Ficha individual de solicitud.
-
-    Route::get(
-        '/solicitudes/{solicitud}',
-        [SolicitudController::class, 'show']
-    )
+    Route::get('/solicitudes/{solicitud}', [SolicitudController::class, 'show'])
         ->middleware('permiso:solicitudes.ver')
         ->name('solicitudes.show');
 
-    // Formulario de edición.
-
-    Route::get(
-        '/solicitudes/{solicitud}/editar',
-        [SolicitudController::class, 'edit']
-    )
+    Route::get('/solicitudes/{solicitud}/editar', [SolicitudController::class, 'edit'])
         ->middleware('permiso:solicitudes.editar')
         ->name('solicitudes.edit');
 
-    // Actualizar registros identificados.
-
-    Route::put(
-        '/solicitudes/{solicitud}',
-        [SolicitudController::class, 'update']
-    )
+    Route::put('/solicitudes/{solicitud}', [SolicitudController::class, 'update'])
         ->middleware('permiso:solicitudes.editar')
         ->name('solicitudes.update');
 
@@ -687,11 +628,9 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 7.21 - VINCULACIÓN DE ACTAS HISTÓRICAS
+    | Vinculación de actas históricas
     |--------------------------------------------------------------------------
     */
-
-    // Buscar y seleccionar actas históricas.
 
     Route::get(
         '/solicitudes/{solicitud}/actas',
@@ -700,16 +639,12 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.vincular_documentos')
         ->name('solicitudes.actas.buscar');
 
-    // Vincular o reactivar un acta histórica.
-
     Route::post(
         '/solicitudes/{solicitud}/actas',
         [SolicitudController::class, 'vincularActa']
     )
         ->middleware('permiso:solicitudes.vincular_documentos')
         ->name('solicitudes.actas.vincular');
-
-    // Desvincular un acta histórica.
 
     Route::patch(
         '/solicitudes/{solicitud}/actas/{solicitudActa}/desvincular',
@@ -720,13 +655,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 7.22 - VINCULACIÓN DE SUBSANACIONES
-    |--------------------------------------------------------------------------
-    */
-
-    /*
-    |--------------------------------------------------------------------------
-    | Búsqueda y selección de subsanaciones
+    | Vinculación de subsanaciones
     |--------------------------------------------------------------------------
     */
 
@@ -737,12 +666,6 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.vincular_documentos')
         ->name('solicitudes.subsanaciones.buscar');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Vinculación y reactivación de subsanaciones
-    |--------------------------------------------------------------------------
-    */
-
     Route::post(
         '/solicitudes/{solicitud}/subsanaciones',
         [SolicitudController::class, 'vincularSubsanacion']
@@ -750,18 +673,117 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.vincular_documentos')
         ->name('solicitudes.subsanaciones.vincular');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Desvinculación de subsanaciones
-    |--------------------------------------------------------------------------
-    */
-
     Route::patch(
         '/solicitudes/{solicitud}/subsanaciones/{solicitudSubsanacion}/desvincular',
         [SolicitudController::class, 'desvincularSubsanacion']
     )
         ->middleware('permiso:solicitudes.vincular_documentos')
         ->name('solicitudes.subsanaciones.desvincular');
+
+    /*
+    |--------------------------------------------------------------------------
+    | MÓDULO 8 - Reportes y estadísticas
+    |--------------------------------------------------------------------------
+    */
+
+    /*
+    |--------------------------------------------------------------------------
+    | R01 - Resumen general de indicadores
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/reportes', [ReporteController::class, 'index'])
+        ->middleware('permiso:reportes.ver')
+        ->name('reportes.index');
+
+    /*
+    |--------------------------------------------------------------------------
+    | R02 - Reporte de actas históricas
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/reportes/actas', [ReporteController::class, 'actas'])
+        ->middleware('permiso:reportes.ver')
+        ->name('reportes.actas');
+
+    /*
+    |--------------------------------------------------------------------------
+    | R03 - Reporte de subsanaciones académicas
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/reportes/subsanaciones', [ReporteController::class, 'subsanaciones'])
+        ->middleware('permiso:reportes.ver')
+        ->name('reportes.subsanaciones');
+
+    /*
+    |--------------------------------------------------------------------------
+    | R04 - Reporte de solicitudes
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/reportes/solicitudes', [ReporteController::class, 'solicitudes'])
+        ->middleware('permiso:reportes.ver')
+        ->name('reportes.solicitudes');
+
+    /*
+    |--------------------------------------------------------------------------
+    | R05 - Reporte de tiempos de atención
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/reportes/tiempos', [ReporteController::class, 'tiempos'])
+        ->middleware('permiso:reportes.ver')
+        ->name('reportes.tiempos');
+
+    /*
+    |--------------------------------------------------------------------------
+    | R06 - Reporte de ubicación física documental
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/reportes/ubicaciones', [ReporteController::class, 'ubicaciones'])
+        ->middleware('permiso:reportes.ver')
+        ->name('reportes.ubicaciones');
+
+    /*
+    |--------------------------------------------------------------------------
+    | R07 - Reporte de digitalización documental
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/reportes/digitalizaciones', [ReporteController::class, 'digitalizaciones'])
+        ->middleware('permiso:reportes.ver')
+        ->name('reportes.digitalizaciones');
+
+    /*
+    |--------------------------------------------------------------------------
+    | MÓDULO 8.14 - Exportación de reportes CSV y PDF
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get(
+        '/reportes/exportar/{tipo}/{formato}',
+        [ReporteController::class, 'exportar']
+    )
+        ->whereIn('tipo', [
+            'index',
+            'actas',
+            'subsanaciones',
+            'solicitudes',
+            'tiempos',
+            'ubicaciones',
+            'digitalizaciones',
+        ])
+        ->whereIn('formato', [
+            'csv',
+            'pdf',
+        ])
+        ->middleware([
+            'permiso:reportes.ver',
+            'permiso:reportes.exportar',
+        ])
+        ->name('reportes.exportar');
 
     /*
     |--------------------------------------------------------------------------

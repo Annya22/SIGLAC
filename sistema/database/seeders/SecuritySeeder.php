@@ -529,6 +529,25 @@ class SecuritySeeder extends Seeder
                 'descripcion' => 'Permite registrar observaciones e incidencias durante la atención de una solicitud.',
             ],
 
+            /*
+            |--------------------------------------------------------------------------
+            | MÓDULO 8 - REPORTES Y ESTADÍSTICAS
+            |--------------------------------------------------------------------------
+            */
+
+            [
+                'nombre' => 'Ver reportes y estadísticas',
+                'slug' => 'reportes.ver',
+                'modulo' => 'Reportes y estadísticas',
+                'descripcion' => 'Permite consultar indicadores, estadísticas y reportes de gestión documental, académica y atención de solicitudes.',
+            ],
+            [
+                'nombre' => 'Exportar reportes',
+                'slug' => 'reportes.exportar',
+                'modulo' => 'Reportes y estadísticas',
+                'descripcion' => 'Permite exportar los resultados de los reportes autorizados, considerando los filtros aplicados.',
+            ],
+
         ];
 
         /*

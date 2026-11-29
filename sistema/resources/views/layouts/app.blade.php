@@ -1,12 +1,16 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
+
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>@yield('title', 'SIGLAC')</title>
 
     <style>
+
         * {
             box-sizing: border-box;
         }
@@ -17,6 +21,12 @@
             background: #f3f6fa;
             color: #1f2937;
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | BARRA SUPERIOR
+        |--------------------------------------------------------------------------
+        */
 
         .topbar {
             height: 70px;
@@ -62,6 +72,12 @@
             cursor: pointer;
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | ESTRUCTURA GENERAL
+        |--------------------------------------------------------------------------
+        */
+
         .layout {
             display: flex;
             min-height: calc(100vh - 70px);
@@ -76,7 +92,7 @@
 
         /*
         |--------------------------------------------------------------------------
-        | Secciones desplegables
+        | SECCIONES DESPLEGABLES
         |--------------------------------------------------------------------------
         */
 
@@ -144,6 +160,12 @@
             color: white;
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | CONTENIDO PRINCIPAL
+        |--------------------------------------------------------------------------
+        */
+
         .content {
             flex: 1;
             padding: 32px;
@@ -175,6 +197,12 @@
             padding: 22px;
             box-shadow: 0 3px 12px rgba(0,0,0,.05);
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | BOTONES GENERALES
+        |--------------------------------------------------------------------------
+        */
 
         .btn {
             display: inline-block;
@@ -210,6 +238,12 @@
             color: white;
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | MENSAJES DEL SISTEMA
+        |--------------------------------------------------------------------------
+        */
+
         .alert {
             padding: 12px 15px;
             border-radius: 7px;
@@ -226,6 +260,12 @@
             background: #fef3f2;
             color: #b42318;
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | TABLAS
+        |--------------------------------------------------------------------------
+        */
 
         table {
             width: 100%;
@@ -244,6 +284,12 @@
             background: #f8fafc;
             color: #475467;
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | ESTADOS Y ETIQUETAS
+        |--------------------------------------------------------------------------
+        */
 
         .badge {
             display: inline-block;
@@ -275,6 +321,12 @@
             flex-wrap: wrap;
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | FORMULARIOS DE BÚSQUEDA
+        |--------------------------------------------------------------------------
+        */
+
         .search-form {
             display: flex;
             gap: 10px;
@@ -289,7 +341,14 @@
             border-radius: 7px;
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | DISEÑO RESPONSIVO
+        |--------------------------------------------------------------------------
+        */
+
         @media (max-width: 800px) {
+
             .sidebar {
                 display: none;
             }
@@ -301,8 +360,11 @@
             .user-info {
                 display: none;
             }
+
         }
+
     </style>
+
 </head>
 
 <body>
@@ -310,23 +372,33 @@
 <header class="topbar">
 
     <div class="brand">
+
         <h1>SIGLAC</h1>
+
         <span>UGEL N.° 08 – Cañete</span>
+
     </div>
 
     <div class="user-area">
 
         <div class="user-info">
+
             <strong>{{ auth()->user()->name }}</strong>
+
             <span>{{ auth()->user()->email }}</span>
+
         </div>
 
         <form method="POST" action="{{ route('logout') }}">
+
             @csrf
 
             <button class="logout" type="submit">
+
                 Cerrar sesión
+
             </button>
+
         </form>
 
     </div>
@@ -337,19 +409,27 @@
 
     <aside class="sidebar">
 
-        {{-- INICIO --}}
+        {{-- ============================================================
+             INICIO
+        ============================================================ --}}
+
         <div class="sidebar-section">
 
             <a
                 href="{{ route('dashboard') }}"
                 class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"
             >
+
                 Inicio
+
             </a>
 
         </div>
 
-        {{-- BÚSQUEDA Y LOCALIZACIÓN --}}
+        {{-- ============================================================
+             MÓDULO 6 - BÚSQUEDA Y LOCALIZACIÓN
+        ============================================================ --}}
+
         @if (auth()->user()->hasPermission('busquedas.ver'))
 
             <div class="sidebar-section">
@@ -358,14 +438,19 @@
                     href="{{ route('busqueda.index') }}"
                     class="{{ request()->routeIs('busqueda.*') ? 'active' : '' }}"
                 >
+
                     Búsqueda y localización
+
                 </a>
 
             </div>
 
         @endif
 
-        {{-- GESTIÓN DE SOLICITUDES --}}
+        {{-- ============================================================
+             MÓDULO 7 - GESTIÓN DE SOLICITUDES
+        ============================================================ --}}
+
         @if (auth()->user()->hasPermission('solicitudes.ver'))
 
             <div class="sidebar-section">
@@ -374,14 +459,40 @@
                     href="{{ route('solicitudes.index') }}"
                     class="{{ request()->routeIs('solicitudes.*') ? 'active' : '' }}"
                 >
+
                     Gestión de solicitudes
+
                 </a>
 
             </div>
 
         @endif
 
-        {{-- SEGURIDAD --}}
+        {{-- ============================================================
+             MÓDULO 8 - REPORTES Y ESTADÍSTICAS
+        ============================================================ --}}
+
+        @if (auth()->user()->hasPermission('reportes.ver'))
+
+            <div class="sidebar-section">
+
+                <a
+                    href="{{ route('reportes.index') }}"
+                    class="{{ request()->routeIs('reportes.*') ? 'active' : '' }}"
+                >
+
+                    Reportes y estadísticas
+
+                </a>
+
+            </div>
+
+        @endif
+
+        {{-- ============================================================
+             MÓDULO 1 - SEGURIDAD
+        ============================================================ --}}
+
         @if (
             auth()->user()->hasPermission('usuarios.ver') ||
             auth()->user()->hasPermission('roles.ver') ||
@@ -389,10 +500,12 @@
         )
 
             @php
+
                 $seguridadAbierta =
                     request()->routeIs('usuarios.*') ||
                     request()->routeIs('roles.*') ||
                     request()->routeIs('permisos.*');
+
             @endphp
 
             <div class="sidebar-section">
@@ -403,8 +516,11 @@
                     data-sidebar-toggle="seguridad-menu"
                     aria-expanded="{{ $seguridadAbierta ? 'true' : 'false' }}"
                 >
+
                     <span>Seguridad</span>
+
                     <span class="sidebar-arrow">⌄</span>
+
                 </button>
 
                 <div
@@ -419,7 +535,9 @@
                             href="{{ route('usuarios.index') }}"
                             class="{{ request()->routeIs('usuarios.*') ? 'active' : '' }}"
                         >
+
                             Usuarios
+
                         </a>
 
                     @endif
@@ -430,7 +548,9 @@
                             href="{{ route('roles.index') }}"
                             class="{{ request()->routeIs('roles.*') ? 'active' : '' }}"
                         >
+
                             Roles
+
                         </a>
 
                     @endif
@@ -441,7 +561,9 @@
                             href="{{ route('permisos.index') }}"
                             class="{{ request()->routeIs('permisos.*') ? 'active' : '' }}"
                         >
+
                             Permisos
+
                         </a>
 
                     @endif
@@ -452,7 +574,10 @@
 
         @endif
 
-        {{-- DATOS ACADÉMICOS --}}
+        {{-- ============================================================
+             MÓDULO 2 - DATOS ACADÉMICOS
+        ============================================================ --}}
+
         @if (
             auth()->user()->hasPermission('instituciones.ver') ||
             auth()->user()->hasPermission('niveles.ver') ||
@@ -461,11 +586,13 @@
         )
 
             @php
+
                 $academicosAbierto =
                     request()->routeIs('instituciones.*') ||
                     request()->routeIs('niveles.*') ||
                     request()->routeIs('grados.*') ||
                     request()->routeIs('estudiantes.*');
+
             @endphp
 
             <div class="sidebar-section">
@@ -476,8 +603,11 @@
                     data-sidebar-toggle="academicos-menu"
                     aria-expanded="{{ $academicosAbierto ? 'true' : 'false' }}"
                 >
+
                     <span>Datos académicos</span>
+
                     <span class="sidebar-arrow">⌄</span>
+
                 </button>
 
                 <div
@@ -492,7 +622,9 @@
                             href="{{ route('instituciones.index') }}"
                             class="{{ request()->routeIs('instituciones.*') ? 'active' : '' }}"
                         >
+
                             Instituciones educativas
+
                         </a>
 
                     @endif
@@ -503,7 +635,9 @@
                             href="{{ route('niveles.index') }}"
                             class="{{ request()->routeIs('niveles.*') ? 'active' : '' }}"
                         >
+
                             Niveles
+
                         </a>
 
                     @endif
@@ -514,7 +648,9 @@
                             href="{{ route('grados.index') }}"
                             class="{{ request()->routeIs('grados.*') ? 'active' : '' }}"
                         >
+
                             Grados
+
                         </a>
 
                     @endif
@@ -525,7 +661,9 @@
                             href="{{ route('estudiantes.index') }}"
                             class="{{ request()->routeIs('estudiantes.*') ? 'active' : '' }}"
                         >
+
                             Estudiantes
+
                         </a>
 
                     @endif
@@ -536,7 +674,10 @@
 
         @endif
 
-        {{-- GESTIÓN DOCUMENTAL --}}
+        {{-- ============================================================
+             MÓDULOS 3 Y 5 - GESTIÓN DOCUMENTAL
+        ============================================================ --}}
+
         @if (
             auth()->user()->hasPermission('tipos_acta.ver') ||
             auth()->user()->hasPermission('ubicaciones.ver') ||
@@ -545,11 +686,13 @@
         )
 
             @php
+
                 $documentalAbierto =
                     request()->routeIs('tipos-acta.*') ||
                     request()->routeIs('ubicaciones.*') ||
                     request()->routeIs('actas.*') ||
                     request()->routeIs('digitalizaciones.*');
+
             @endphp
 
             <div class="sidebar-section">
@@ -560,8 +703,11 @@
                     data-sidebar-toggle="documental-menu"
                     aria-expanded="{{ $documentalAbierto ? 'true' : 'false' }}"
                 >
+
                     <span>Gestión documental</span>
+
                     <span class="sidebar-arrow">⌄</span>
+
                 </button>
 
                 <div
@@ -576,7 +722,9 @@
                             href="{{ route('tipos-acta.index') }}"
                             class="{{ request()->routeIs('tipos-acta.*') ? 'active' : '' }}"
                         >
+
                             Tipos de acta
+
                         </a>
 
                     @endif
@@ -587,7 +735,9 @@
                             href="{{ route('ubicaciones.index') }}"
                             class="{{ request()->routeIs('ubicaciones.*') ? 'active' : '' }}"
                         >
+
                             Ubicaciones
+
                         </a>
 
                     @endif
@@ -598,7 +748,9 @@
                             href="{{ route('actas.index') }}"
                             class="{{ request()->routeIs('actas.*') ? 'active' : '' }}"
                         >
+
                             Actas históricas
+
                         </a>
 
                     @endif
@@ -609,7 +761,9 @@
                             href="{{ route('digitalizaciones.index') }}"
                             class="{{ request()->routeIs('digitalizaciones.*') ? 'active' : '' }}"
                         >
+
                             Documentos digitalizados
+
                         </a>
 
                     @endif
@@ -620,7 +774,10 @@
 
         @endif
 
-        {{-- SUBSANACIONES --}}
+        {{-- ============================================================
+             MÓDULO 4 - SUBSANACIONES
+        ============================================================ --}}
+
         @if (
             auth()->user()->hasPermission('asignaturas.ver') ||
             auth()->user()->hasPermission('cursos_desaprobados.ver') ||
@@ -628,10 +785,12 @@
         )
 
             @php
+
                 $subsanacionesAbierto =
                     request()->routeIs('asignaturas.*') ||
                     request()->routeIs('cursos-desaprobados.*') ||
                     request()->routeIs('subsanaciones.*');
+
             @endphp
 
             <div class="sidebar-section">
@@ -642,8 +801,11 @@
                     data-sidebar-toggle="subsanaciones-menu"
                     aria-expanded="{{ $subsanacionesAbierto ? 'true' : 'false' }}"
                 >
+
                     <span>Subsanaciones</span>
+
                     <span class="sidebar-arrow">⌄</span>
+
                 </button>
 
                 <div
@@ -658,7 +820,9 @@
                             href="{{ route('asignaturas.index') }}"
                             class="{{ request()->routeIs('asignaturas.*') ? 'active' : '' }}"
                         >
+
                             Asignaturas
+
                         </a>
 
                     @endif
@@ -673,7 +837,9 @@
                             href="{{ route('cursos-desaprobados.index') }}"
                             class="{{ request()->routeIs('cursos-desaprobados.*') ? 'active' : '' }}"
                         >
+
                             Cursos desaprobados
+
                         </a>
 
                     @endif
@@ -684,7 +850,9 @@
                             href="{{ route('subsanaciones.index') }}"
                             class="{{ request()->routeIs('subsanaciones.*') ? 'active' : '' }}"
                         >
+
                             Subsanaciones
+
                         </a>
 
                     @endif
@@ -697,12 +865,18 @@
 
     </aside>
 
+    {{-- ================================================================
+         CONTENIDO PRINCIPAL DEL SISTEMA
+    ================================================================ --}}
+
     <main class="content">
 
         @if (session('success'))
 
             <div class="alert alert-success">
+
                 {{ session('success') }}
+
             </div>
 
         @endif
@@ -710,10 +884,28 @@
         @if (session('error'))
 
             <div class="alert alert-error">
+
                 {{ session('error') }}
+
             </div>
 
         @endif
+
+        {{-- ============================================================
+             MÓDULO 8 - BARRA REUTILIZABLE DE EXPORTACIONES
+
+             Solamente se incluye en las interfaces de reportes.
+             La plantilla verifica adicionalmente los permisos
+             y el tipo de reporte correspondiente.
+        ============================================================ --}}
+
+        @if (request()->routeIs('reportes.*'))
+
+            @include('reportes.partials.exportaciones')
+
+        @endif
+
+        {{-- CONTENIDO ESPECÍFICO DE CADA MÓDULO --}}
 
         @yield('content')
 
@@ -721,12 +913,18 @@
 
 </div>
 
+{{-- ================================================================
+     FUNCIONAMIENTO DE LAS SECCIONES DESPLEGABLES
+================================================================ --}}
+
 <script>
+
     document.querySelectorAll('[data-sidebar-toggle]').forEach(function (button) {
 
         button.addEventListener('click', function () {
 
             const menuId = button.getAttribute('data-sidebar-toggle');
+
             const menu = document.getElementById(menuId);
 
             if (!menu) {
@@ -746,7 +944,9 @@
         });
 
     });
+
 </script>
 
 </body>
+
 </html>
