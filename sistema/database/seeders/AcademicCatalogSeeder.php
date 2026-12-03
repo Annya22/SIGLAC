@@ -5,85 +5,83 @@ namespace Database\Seeders;
 use App\Models\Grado;
 use App\Models\Nivel;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class AcademicCatalogSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * Catálogo académico base de SIGLAC.
+     *
+     * Conserva los niveles existentes e incorpora
+     * los ciclos de Educación Básica Alternativa.
      */
     public function run(): void
     {
-        /*
-        |--------------------------------------------------------------------------
-        | Nivel Primaria
-        |--------------------------------------------------------------------------
-        */
-        $primaria = Nivel::updateOrCreate(
+        $catalogo = [
             [
                 'nombre' => 'Primaria',
-            ],
-            [
                 'orden' => 1,
-                'activo' => true,
-            ]
-        );
-
-        $gradosPrimaria = [
-            ['nombre' => '1.º', 'orden' => 1],
-            ['nombre' => '2.º', 'orden' => 2],
-            ['nombre' => '3.º', 'orden' => 3],
-            ['nombre' => '4.º', 'orden' => 4],
-            ['nombre' => '5.º', 'orden' => 5],
-            ['nombre' => '6.º', 'orden' => 6],
-        ];
-
-        foreach ($gradosPrimaria as $grado) {
-            Grado::updateOrCreate(
-                [
-                    'nivel_id' => $primaria->id,
-                    'nombre' => $grado['nombre'],
-                ],
-                [
-                    'orden' => $grado['orden'],
-                    'activo' => true,
-                ]
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Nivel Secundaria
-        |--------------------------------------------------------------------------
-        */
-        $secundaria = Nivel::updateOrCreate(
+                'grados' => 6,
+            ],
             [
                 'nombre' => 'Secundaria',
+                'orden' => 2,
+                'grados' => 5,
             ],
             [
-                'orden' => 2,
-                'activo' => true,
-            ]
-        );
-
-        $gradosSecundaria = [
-            ['nombre' => '1.º', 'orden' => 1],
-            ['nombre' => '2.º', 'orden' => 2],
-            ['nombre' => '3.º', 'orden' => 3],
-            ['nombre' => '4.º', 'orden' => 4],
-            ['nombre' => '5.º', 'orden' => 5],
+                'nombre' => 'Inicial',
+                'orden' => 3,
+                'grados' => 0,
+            ],
+            [
+                'nombre' => 'EBA - Ciclo inicial',
+                'orden' => 4,
+                'grados' => 2,
+            ],
+            [
+                'nombre' => 'EBA - Ciclo intermedio',
+                'orden' => 5,
+                'grados' => 3,
+            ],
+            [
+                'nombre' => 'EBA - Ciclo avanzado',
+                'orden' => 6,
+                'grados' => 4,
+            ],
         ];
 
-        foreach ($gradosSecundaria as $grado) {
-            Grado::updateOrCreate(
-                [
-                    'nivel_id' => $secundaria->id,
-                    'nombre' => $grado['nombre'],
-                ],
-                [
-                    'orden' => $grado['orden'],
-                    'activo' => true,
-                ]
-            );
-        }
+        DB::transaction(function () use ($catalogo) {
+
+            foreach ($catalogo as $item) {
+
+                $nivel = Nivel::firstOrCreate(
+                    [
+                        'nombre' => $item['nombre'],
+                    ],
+                    [
+                        'orden' => $item['orden'],
+                        'activo' => true,
+                    ]
+                );
+
+                for (
+                    $numero = 1;
+                    $numero <= $item['grados'];
+                    $numero++
+                ) {
+
+                    Grado::firstOrCreate(
+                        [
+                            'nivel_id' => $nivel->id,
+                            'nombre' => $numero . '.º',
+                        ],
+                        [
+                            'orden' => $numero,
+                            'activo' => true,
+                        ]
+                    );
+                }
+            }
+        });
     }
 }

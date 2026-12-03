@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Estudiante extends Model
 {
@@ -36,20 +37,26 @@ class Estudiante extends Model
             'acta_estudiantes',
             'estudiante_id',
             'acta_id'
-        )
-            ->withPivot([
-                'id',
-                'activo',
-                'created_by',
-                'updated_by',
-            ])
-            ->withTimestamps();
+        )->withPivot([
+            'id',
+            'activo',
+            'created_by',
+            'updated_by',
+        ])->withTimestamps();
     }
 
     public function actaEstudiantes()
     {
         return $this->hasMany(
             ActaEstudiante::class,
+            'estudiante_id'
+        );
+    }
+
+    public function certificados(): HasMany
+    {
+        return $this->hasMany(
+            Certificado::class,
             'estudiante_id'
         );
     }

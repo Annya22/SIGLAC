@@ -682,6 +682,7 @@
             auth()->user()->hasPermission('tipos_acta.ver') ||
             auth()->user()->hasPermission('ubicaciones.ver') ||
             auth()->user()->hasPermission('actas.ver') ||
+            auth()->user()->hasPermission('certificados.ver') ||
             auth()->user()->hasPermission('digitalizaciones.ver')
         )
 
@@ -691,6 +692,7 @@
                     request()->routeIs('tipos-acta.*') ||
                     request()->routeIs('ubicaciones.*') ||
                     request()->routeIs('actas.*') ||
+                    request()->routeIs('certificados.*') ||
                     request()->routeIs('digitalizaciones.*');
 
             @endphp
@@ -750,6 +752,21 @@
                         >
 
                             Actas históricas
+
+                        </a>
+
+                    @endif
+
+                    {{-- CERTIFICADOS HISTÓRICOS --}}
+
+                    @if (auth()->user()->hasPermission('certificados.ver'))
+
+                        <a
+                            href="{{ route('certificados.index') }}"
+                            class="{{ request()->routeIs('certificados.*') ? 'active' : '' }}"
+                        >
+
+                            Certificados históricos
 
                         </a>
 

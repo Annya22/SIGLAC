@@ -55,11 +55,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
-    /*
-    |--------------------------------------------------------------------------
-    | Dashboard
-    |--------------------------------------------------------------------------
-    */
+    // Dashboard
 
     Route::get('/dashboard', function () {
         return view('dashboard');
@@ -67,9 +63,11 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 1 - Usuarios
+    | MÓDULO 1 - Seguridad y control de acceso
     |--------------------------------------------------------------------------
     */
+
+    // Usuarios
 
     Route::get('/usuarios', [UserController::class, 'index'])
         ->middleware('permiso:usuarios.ver')
@@ -105,11 +103,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:usuarios.restablecer_password')
         ->name('usuarios.reset-password');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Roles
-    |--------------------------------------------------------------------------
-    */
+    // Roles
 
     Route::get('/roles', [RoleController::class, 'index'])
         ->middleware('permiso:roles.ver')
@@ -147,11 +141,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:roles.cambiar_estado')
         ->name('roles.toggle-status');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Permisos
-    |--------------------------------------------------------------------------
-    */
+    // Permisos
 
     Route::get('/permisos', [PermissionController::class, 'index'])
         ->middleware('permiso:permisos.ver')
@@ -159,9 +149,11 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 2 - Instituciones educativas
+    | MÓDULO 2 - Gestión de datos académicos
     |--------------------------------------------------------------------------
     */
+
+    // Instituciones educativas
 
     Route::get('/instituciones', [InstitucionEducativaController::class, 'index'])
         ->middleware('permiso:instituciones.ver')
@@ -187,11 +179,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:instituciones.cambiar_estado')
         ->name('instituciones.toggle-status');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Niveles educativos
-    |--------------------------------------------------------------------------
-    */
+    // Niveles educativos
 
     Route::get('/niveles', [NivelController::class, 'index'])
         ->middleware('permiso:niveles.ver')
@@ -217,11 +205,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:niveles.cambiar_estado')
         ->name('niveles.toggle-status');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Grados
-    |--------------------------------------------------------------------------
-    */
+    // Grados académicos
 
     Route::get('/grados', [GradoController::class, 'index'])
         ->middleware('permiso:grados.ver')
@@ -247,11 +231,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:grados.cambiar_estado')
         ->name('grados.toggle-status');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Estudiantes
-    |--------------------------------------------------------------------------
-    */
+    // Estudiantes
 
     Route::get('/estudiantes', [EstudianteController::class, 'index'])
         ->middleware('permiso:estudiantes.ver')
@@ -279,9 +259,11 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 3 - Tipos de acta
+    | MÓDULO 3 - Gestión de actas históricas
     |--------------------------------------------------------------------------
     */
+
+    // Tipos de acta
 
     Route::get('/tipos-acta', [TipoActaController::class, 'index'])
         ->middleware('permiso:tipos_acta.ver')
@@ -307,11 +289,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:tipos_acta.cambiar_estado')
         ->name('tipos-acta.cambiar-estado');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Ubicaciones físicas
-    |--------------------------------------------------------------------------
-    */
+    // Ubicaciones físicas
 
     Route::get('/ubicaciones', [UbicacionController::class, 'index'])
         ->middleware('permiso:ubicaciones.ver')
@@ -337,11 +315,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:ubicaciones.cambiar_estado')
         ->name('ubicaciones.cambiar-estado');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Actas históricas
-    |--------------------------------------------------------------------------
-    */
+    // Actas históricas
 
     Route::get('/actas', [ActaController::class, 'index'])
         ->middleware('permiso:actas.ver')
@@ -367,11 +341,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:actas.cambiar_estado')
         ->name('actas.cambiar-estado');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Estudiantes asociados a actas
-    |--------------------------------------------------------------------------
-    */
+    // Estudiantes asociados a actas
 
     Route::get(
         '/actas/{acta}/estudiantes',
@@ -396,9 +366,11 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 4 - Asignaturas
+    | MÓDULO 4 - Gestión de subsanaciones académicas
     |--------------------------------------------------------------------------
     */
+
+    // Asignaturas
 
     Route::get('/asignaturas', [AsignaturaController::class, 'index'])
         ->middleware('permiso:asignaturas.ver')
@@ -424,11 +396,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:asignaturas.cambiar_estado')
         ->name('asignaturas.cambiar-estado');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cursos desaprobados
-    |--------------------------------------------------------------------------
-    */
+    // Cursos desaprobados
 
     Route::get(
         '/cursos-desaprobados',
@@ -472,11 +440,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:cursos_desaprobados.cambiar_estado')
         ->name('cursos-desaprobados.cambiar-estado');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Subsanaciones académicas
-    |--------------------------------------------------------------------------
-    */
+    // Subsanaciones académicas
 
     Route::get('/subsanaciones', [SubsanacionController::class, 'index'])
         ->middleware('permiso:subsanaciones.ver')
@@ -546,7 +510,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MÓDULO 7 - Gestión de solicitudes
+    | MÓDULO 7 - Gestión y seguimiento de solicitudes
     |--------------------------------------------------------------------------
     */
 
@@ -574,11 +538,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.editar')
         ->name('solicitudes.update');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Observaciones de seguimiento
-    |--------------------------------------------------------------------------
-    */
+    // Observaciones de seguimiento
 
     Route::post(
         '/solicitudes/{solicitud}/observaciones',
@@ -587,11 +547,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.registrar_observacion')
         ->name('solicitudes.observaciones.store');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cambio de estado
-    |--------------------------------------------------------------------------
-    */
+    // Cambio de estado
 
     Route::patch(
         '/solicitudes/{solicitud}/estado',
@@ -600,11 +556,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.cambiar_estado')
         ->name('solicitudes.cambiar-estado');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cierre de solicitudes
-    |--------------------------------------------------------------------------
-    */
+    // Cierre de solicitudes
 
     Route::patch(
         '/solicitudes/{solicitud}/cerrar',
@@ -613,11 +565,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.cambiar_estado')
         ->name('solicitudes.cerrar');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Reapertura de solicitudes
-    |--------------------------------------------------------------------------
-    */
+    // Reapertura de solicitudes
 
     Route::patch(
         '/solicitudes/{solicitud}/reabrir',
@@ -626,11 +574,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.cambiar_estado')
         ->name('solicitudes.reabrir');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Vinculación de actas históricas
-    |--------------------------------------------------------------------------
-    */
+    // Vinculación de actas históricas
 
     Route::get(
         '/solicitudes/{solicitud}/actas',
@@ -653,11 +597,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:solicitudes.vincular_documentos')
         ->name('solicitudes.actas.desvincular');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Vinculación de subsanaciones
-    |--------------------------------------------------------------------------
-    */
+    // Vinculación de subsanaciones
 
     Route::get(
         '/solicitudes/{solicitud}/subsanaciones',
@@ -686,81 +626,49 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    /*
-    |--------------------------------------------------------------------------
-    | R01 - Resumen general de indicadores
-    |--------------------------------------------------------------------------
-    */
+    // R01 - Resumen general de indicadores
 
     Route::get('/reportes', [ReporteController::class, 'index'])
         ->middleware('permiso:reportes.ver')
         ->name('reportes.index');
 
-    /*
-    |--------------------------------------------------------------------------
-    | R02 - Reporte de actas históricas
-    |--------------------------------------------------------------------------
-    */
+    // R02 - Reporte de actas históricas
 
     Route::get('/reportes/actas', [ReporteController::class, 'actas'])
         ->middleware('permiso:reportes.ver')
         ->name('reportes.actas');
 
-    /*
-    |--------------------------------------------------------------------------
-    | R03 - Reporte de subsanaciones académicas
-    |--------------------------------------------------------------------------
-    */
+    // R03 - Reporte de subsanaciones académicas
 
     Route::get('/reportes/subsanaciones', [ReporteController::class, 'subsanaciones'])
         ->middleware('permiso:reportes.ver')
         ->name('reportes.subsanaciones');
 
-    /*
-    |--------------------------------------------------------------------------
-    | R04 - Reporte de solicitudes
-    |--------------------------------------------------------------------------
-    */
+    // R04 - Reporte de solicitudes
 
     Route::get('/reportes/solicitudes', [ReporteController::class, 'solicitudes'])
         ->middleware('permiso:reportes.ver')
         ->name('reportes.solicitudes');
 
-    /*
-    |--------------------------------------------------------------------------
-    | R05 - Reporte de tiempos de atención
-    |--------------------------------------------------------------------------
-    */
+    // R05 - Reporte de tiempos de atención
 
     Route::get('/reportes/tiempos', [ReporteController::class, 'tiempos'])
         ->middleware('permiso:reportes.ver')
         ->name('reportes.tiempos');
 
-    /*
-    |--------------------------------------------------------------------------
-    | R06 - Reporte de ubicación física documental
-    |--------------------------------------------------------------------------
-    */
+    // R06 - Reporte de ubicación física documental
 
     Route::get('/reportes/ubicaciones', [ReporteController::class, 'ubicaciones'])
         ->middleware('permiso:reportes.ver')
         ->name('reportes.ubicaciones');
 
-    /*
-    |--------------------------------------------------------------------------
-    | R07 - Reporte de digitalización documental
-    |--------------------------------------------------------------------------
-    */
+    // R07 - Reporte de digitalización documental
 
     Route::get('/reportes/digitalizaciones', [ReporteController::class, 'digitalizaciones'])
         ->middleware('permiso:reportes.ver')
         ->name('reportes.digitalizaciones');
 
-    /*
-    |--------------------------------------------------------------------------
-    | MÓDULO 8.14 - Exportación de reportes CSV y PDF
-    |--------------------------------------------------------------------------
-    */
+    // Exportación de reportes CSV y PDF
 
     Route::get(
         '/reportes/exportar/{tipo}/{formato}',
@@ -795,3 +703,16 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->name('logout');
 
 });
+
+/*
+|--------------------------------------------------------------------------
+| Gestión de certificados históricos
+|--------------------------------------------------------------------------
+|
+| Las rutas de certificados se encuentran en un archivo independiente.
+| Dicho archivo contiene sus propios middleware de autenticación,
+| usuario activo y permisos específicos.
+|
+*/
+
+require __DIR__ . '/certificados.php';
