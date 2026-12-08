@@ -1009,6 +1009,463 @@ class ReporteService
 
     /*
     |--------------------------------------------------------------------------
+    | R08 - REPORTE DE CERTIFICADOS HISTÓRICOS
+    |--------------------------------------------------------------------------
+    */
+
+    public function certificados(array $filtros = []): array
+    {
+        $consulta = DB::table('certificados AS c')
+            ->leftJoin(
+                'instituciones_educativas AS ie',
+                'ie.id',
+                '=',
+                'c.institucion_educativa_id'
+            )
+            ->leftJoin(
+                'niveles AS n',
+                'n.id',
+                '=',
+                'c.nivel_id'
+            )
+            ->leftJoin(
+                'ubicaciones AS u',
+                'u.id',
+                '=',
+                'c.ubicacion_id'
+            )
+            ->leftJoin(
+                'digitalizaciones AS d',
+                'd.id',
+                '=',
+                'c.digitalizacion_id'
+            );
+
+        $this->aplicarEstadoRegistro(
+            $consulta,
+            $filtros,
+            'c.activo'
+        );
+
+        $this->aplicarIgualdad(
+            $consulta,
+            $filtros,
+            'institucion_educativa_id',
+            'c.institucion_educativa_id'
+        );
+
+        $this->aplicarIgualdad(
+            $consulta,
+            $filtros,
+            'nivel_id',
+            'c.nivel_id'
+        );
+
+        $this->aplicarIgualdad(
+            $consulta,
+            $filtros,
+            'ubicacion_id',
+            'c.ubicacion_id'
+        );
+
+        $this->aplicarFechas(
+            $consulta,
+            $filtros,
+            'c.fecha_emision'
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Filtros por períodos académicos
+        |--------------------------------------------------------------------------
+        |
+        | Se utiliza WHERE EXISTS para evitar duplicar certificados
+        | que tengan varios períodos académicos registrados.
+        |
+        */
+
+        if (
+            $this->tieneFiltro($filtros, 'grado_id')
+            || $this->tieneFiltro($filtros, 'anio_desde')
+            || $this->tieneFiltro($filtros, 'anio_hasta')
+        ) {
+            $consulta->whereExists(
+                function (Builder $subconsulta) use ($filtros) {
+                    $subconsulta
+                        ->selectRaw('1')
+                        ->from('certificado_periodos AS cp')
+                        ->whereColumn(
+                            'cp.certificado_id',
+                            'c.id'
+                        )
+                        ->where('cp.activo', true);
+
+                    $this->aplicarIgualdad(
+                        $subconsulta,
+                        $filtros,
+                        'grado_id',
+                        'cp.grado_id'
+                    );
+
+                    if (
+                        $this->tieneFiltro(
+                            $filtros,
+                            'anio_desde'
+                        )
+                    ) {
+                        $subconsulta->where(
+                            'cp.anio',
+                            '>=',
+                            $filtros['anio_desde']
+                        );
+                    }
+
+                    if (
+                        $this->tieneFiltro(
+                            $filtros,
+                            'anio_hasta'
+                        )
+                    ) {
+                        $subconsulta->where(
+                            'cp.anio',
+                            '<=',
+                            $filtros['anio_hasta']
+                        );
+                    }
+                }
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Filtros de ubicación física
+        |--------------------------------------------------------------------------
+        */
+
+        $ubicacion = $filtros['ubicacion'] ?? null;
+
+        if ($ubicacion === 'con_activa') {
+            $consulta->where('u.activo', true);
+        }
+
+        if ($ubicacion === 'sin_ubicacion') {
+            $consulta->whereNull('c.ubicacion_id');
+        }
+
+        if ($ubicacion === 'inactiva') {
+            $consulta->where('u.activo', false);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Indicadores generales
+        |--------------------------------------------------------------------------
+        */
+
+        $total = (clone $consulta)->count('c.id');
+
+        $activos = (clone $consulta)
+            ->where('c.activo', true)
+            ->count('c.id');
+
+        $inactivos = (clone $consulta)
+            ->where('c.activo', false)
+            ->count('c.id');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Cobertura física y digital
+        |--------------------------------------------------------------------------
+        */
+
+        $conUbicacion = (clone $consulta)
+            ->where('u.activo', true)
+            ->count('c.id');
+
+        $sinUbicacion = (clone $consulta)
+            ->whereNull('c.ubicacion_id')
+            ->count('c.id');
+
+        $ubicacionInactiva = (clone $consulta)
+            ->where('u.activo', false)
+            ->count('c.id');
+
+        $digitalizados = (clone $consulta)
+            ->where('d.activo', true)
+            ->count('c.id');
+
+        $sinArchivoDigital = (clone $consulta)
+            ->whereNull('c.digitalizacion_id')
+            ->count('c.id');
+
+        $archivoDigitalInactivo = (clone $consulta)
+            ->where('d.activo', false)
+            ->count('c.id');
+
+        $digitalizacionesValidadas = (clone $consulta)
+            ->where('d.activo', true)
+            ->where('d.estado_revision', 'validado')
+            ->count('c.id');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Cobertura académica
+        |--------------------------------------------------------------------------
+        */
+
+        $conPeriodos = (clone $consulta)
+            ->whereExists(
+                function (Builder $subconsulta) {
+                    $subconsulta
+                        ->selectRaw('1')
+                        ->from('certificado_periodos AS cp')
+                        ->whereColumn(
+                            'cp.certificado_id',
+                            'c.id'
+                        )
+                        ->where('cp.activo', true);
+                }
+            )
+            ->count('c.id');
+
+        $conActas = (clone $consulta)
+            ->whereExists(
+                function (Builder $subconsulta) {
+                    $subconsulta
+                        ->selectRaw('1')
+                        ->from('certificado_actas AS ca')
+                        ->join(
+                            'actas AS acta_vinculada',
+                            'acta_vinculada.id',
+                            '=',
+                            'ca.acta_id'
+                        )
+                        ->whereColumn(
+                            'ca.certificado_id',
+                            'c.id'
+                        )
+                        ->where('ca.activo', true)
+                        ->where('acta_vinculada.activo', true);
+                }
+            )
+            ->count('c.id');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Cobertura administrativa
+        |--------------------------------------------------------------------------
+        */
+
+        $conSolicitudes = (clone $consulta)
+            ->whereExists(
+                function (Builder $subconsulta) {
+                    $subconsulta
+                        ->selectRaw('1')
+                        ->from('solicitud_certificados AS sc')
+                        ->whereColumn(
+                            'sc.certificado_id',
+                            'c.id'
+                        )
+                        ->where('sc.activo', true);
+                }
+            )
+            ->count('c.id');
+
+        $idsCertificados = (clone $consulta)
+            ->select('c.id');
+
+        $totalVinculosSolicitudes =
+            DB::table('solicitud_certificados')
+                ->where('activo', true)
+                ->whereIn(
+                    'certificado_id',
+                    clone $idsCertificados
+                )
+                ->count();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Resultados del reporte
+        |--------------------------------------------------------------------------
+        */
+
+        return [
+            'indicadores' => [
+                'total' => $total,
+
+                'activos' => $activos,
+
+                'inactivos' => $inactivos,
+
+                'con_ubicacion_activa' => $conUbicacion,
+
+                'sin_ubicacion' => $sinUbicacion,
+
+                'ubicacion_inactiva' => $ubicacionInactiva,
+
+                'digitalizados' => $digitalizados,
+
+                'no_digitalizados' =>
+                    $total - $digitalizados,
+
+                'sin_archivo_digital' => $sinArchivoDigital,
+
+                'archivo_digital_inactivo' =>
+                    $archivoDigitalInactivo,
+
+                'digitalizaciones_validadas' =>
+                    $digitalizacionesValidadas,
+
+                'con_periodos' => $conPeriodos,
+
+                'sin_periodos' =>
+                    $total - $conPeriodos,
+
+                'con_actas' => $conActas,
+
+                'sin_actas' =>
+                    $total - $conActas,
+
+                'con_solicitudes' => $conSolicitudes,
+
+                'sin_solicitudes' =>
+                    $total - $conSolicitudes,
+
+                'vinculos_solicitudes' =>
+                    $totalVinculosSolicitudes,
+
+                'porcentaje_ubicacion' =>
+                    $this->porcentaje(
+                        $conUbicacion,
+                        $total
+                    ),
+
+                'porcentaje_digitalizacion' =>
+                    $this->porcentaje(
+                        $digitalizados,
+                        $total
+                    ),
+
+                'porcentaje_periodos' =>
+                    $this->porcentaje(
+                        $conPeriodos,
+                        $total
+                    ),
+
+                'porcentaje_actas' =>
+                    $this->porcentaje(
+                        $conActas,
+                        $total
+                    ),
+
+                'porcentaje_solicitudes' =>
+                    $this->porcentaje(
+                        $conSolicitudes,
+                        $total
+                    ),
+            ],
+
+            'grupos' => [
+                'instituciones' => $this->agrupar(
+                    $consulta,
+                    'ie.nombre',
+                    'ie.id'
+                ),
+
+                'niveles' => $this->agrupar(
+                    $consulta,
+                    'n.nombre',
+                    'n.id'
+                ),
+
+                'anios_emision' => (clone $consulta)
+                    ->selectRaw(
+                        'YEAR(c.fecha_emision) AS etiqueta,
+                         COUNT(*) AS total'
+                    )
+                    ->groupByRaw(
+                        'YEAR(c.fecha_emision)'
+                    )
+                    ->orderByRaw(
+                        'YEAR(c.fecha_emision)'
+                    )
+                    ->get(),
+
+                'estados_ocr' => $this->agrupar(
+                    (clone $consulta)
+                        ->where('d.activo', true),
+                    'd.estado_ocr'
+                ),
+
+                'estados_revision' => $this->agrupar(
+                    (clone $consulta)
+                        ->where('d.activo', true),
+                    'd.estado_revision'
+                ),
+            ],
+
+            'consulta' => (clone $consulta)
+                ->select([
+                    'c.id',
+                    'c.numero_serie',
+                    'c.fecha_emision',
+                    'c.activo',
+                    'c.ubicacion_id',
+                    'c.digitalizacion_id',
+                    'ie.nombre AS institucion',
+                    'n.nombre AS nivel',
+                    'u.ambiente',
+                    'u.estante',
+                    'u.caja',
+                    'u.activo AS ubicacion_activa',
+                    'd.activo AS digitalizacion_activa',
+                    'd.estado_ocr',
+                    'd.estado_revision',
+                ])
+                ->selectSub(
+                    DB::table('certificado_periodos AS cp')
+                        ->selectRaw('COUNT(*)')
+                        ->whereColumn(
+                            'cp.certificado_id',
+                            'c.id'
+                        )
+                        ->where('cp.activo', true),
+                    'total_periodos'
+                )
+                ->selectSub(
+                    DB::table('certificado_actas AS ca')
+                        ->join(
+                            'actas AS acta_vinculada',
+                            'acta_vinculada.id',
+                            '=',
+                            'ca.acta_id'
+                        )
+                        ->selectRaw('COUNT(*)')
+                        ->whereColumn(
+                            'ca.certificado_id',
+                            'c.id'
+                        )
+                        ->where('ca.activo', true)
+                        ->where('acta_vinculada.activo', true),
+                    'total_actas'
+                )
+                ->selectSub(
+                    DB::table('solicitud_certificados AS sc')
+                        ->selectRaw('COUNT(*)')
+                        ->whereColumn(
+                            'sc.certificado_id',
+                            'c.id'
+                        )
+                        ->where('sc.activo', true),
+                    'total_solicitudes'
+                )
+                ->orderByDesc('c.fecha_emision')
+                ->orderByDesc('c.id'),
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | CONSULTAS BASE REUTILIZABLES
     |--------------------------------------------------------------------------
     */

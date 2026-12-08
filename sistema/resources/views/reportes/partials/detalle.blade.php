@@ -312,6 +312,77 @@
                 'activo' => ['Estado', 'activo'],
             ],
         ],
+
+        'certificados' => [
+            'codigo' => 'R08',
+            'descripcion' => 'Consulta y analiza los certificados históricos registrados, sus períodos académicos, ubicación física, digitalización y vinculación documental y administrativa.',
+
+            'nota' => 'Los indicadores consideran los certificados seleccionados mediante los filtros aplicados. Los años corresponden a períodos académicos activos y las fechas corresponden a la emisión del certificado. La cobertura documental considera las relaciones activas registradas en SIGLAC. La existencia de una ubicación o digitalización no garantiza por sí sola la verificación física del documento ni su validez académica.',
+
+            'filtros' => [
+                'institucion_educativa_id',
+                'nivel_id',
+                'grado_id',
+                'anio_desde',
+                'anio_hasta',
+                'fecha_desde',
+                'fecha_hasta',
+                'estado_registro',
+                'ubicacion_id',
+                'ubicacion',
+            ],
+
+            'indicadores' => [
+                'total' => ['Total de certificados', 'numero'],
+                'activos' => ['Certificados activos', 'numero'],
+                'inactivos' => ['Certificados inactivos', 'numero'],
+                'con_ubicacion_activa' => ['Con ubicación activa', 'numero'],
+                'sin_ubicacion' => ['Sin ubicación asignada', 'numero'],
+                'ubicacion_inactiva' => ['Con ubicación inactiva', 'numero'],
+                'porcentaje_ubicacion' => ['Cobertura de ubicación física', 'porcentaje'],
+                'digitalizados' => ['Con digitalización activa', 'numero'],
+                'no_digitalizados' => ['Sin digitalización activa', 'numero'],
+                'sin_archivo_digital' => ['Sin archivo digital asociado', 'numero'],
+                'archivo_digital_inactivo' => ['Con archivo digital inactivo', 'numero'],
+                'digitalizaciones_validadas' => ['Con digitalización validada', 'numero'],
+                'porcentaje_digitalizacion' => ['Cobertura de digitalización', 'porcentaje'],
+                'con_periodos' => ['Con períodos académicos activos', 'numero'],
+                'sin_periodos' => ['Sin períodos académicos activos', 'numero'],
+                'porcentaje_periodos' => ['Cobertura de períodos académicos', 'porcentaje'],
+                'con_actas' => ['Con actas activas vinculadas', 'numero'],
+                'sin_actas' => ['Sin actas activas vinculadas', 'numero'],
+                'porcentaje_actas' => ['Cobertura de vinculación con actas', 'porcentaje'],
+                'con_solicitudes' => ['Con vínculos activos a solicitudes', 'numero'],
+                'sin_solicitudes' => ['Sin vínculos activos a solicitudes', 'numero'],
+                'vinculos_solicitudes' => ['Total de vínculos activos a solicitudes', 'numero'],
+                'porcentaje_solicitudes' => ['Cobertura de vinculación con solicitudes', 'porcentaje'],
+            ],
+
+            'grupos' => [
+                'instituciones' => 'Certificados por institución educativa',
+                'niveles' => 'Certificados por nivel educativo',
+                'anios_emision' => 'Certificados por año de emisión',
+                'estados_ocr' => 'Certificados por estado OCR',
+                'estados_revision' => 'Certificados por estado de revisión documental',
+            ],
+
+            'columnas' => [
+                'id' => ['ID certificado', 'numero'],
+                'numero_serie' => ['N.° de serie', 'texto'],
+                'institucion' => ['Institución educativa', 'texto'],
+                'nivel' => ['Nivel educativo', 'texto'],
+                'fecha_emision' => ['Fecha de emisión', 'fecha'],
+                'total_periodos' => ['Períodos académicos', 'numero'],
+                'total_actas' => ['Actas vinculadas', 'numero'],
+                'total_solicitudes' => ['Solicitudes vinculadas', 'numero'],
+                'ubicacion_fisica' => ['Ubicación física', 'ubicacion'],
+                'digitalizacion_id' => ['ID archivo digital', 'numero'],
+                'digitalizacion_activa' => ['Digitalización', 'digitalizacion_certificado'],
+                'estado_ocr' => ['Estado OCR', 'resultado'],
+                'estado_revision' => ['Estado de revisión', 'resultado'],
+                'activo' => ['Estado del certificado', 'activo'],
+            ],
+        ],
     ];
 
     $configuracion = $configuraciones[$tipoReporte];
@@ -456,12 +527,16 @@
         ],
 
         'fecha_desde' => [
-            'label' => 'Fecha inicial',
+            'label' => $tipoReporte === 'certificados'
+                ? 'Fecha de emisión inicial'
+                : 'Fecha inicial',
             'tipo' => 'date',
         ],
 
         'fecha_hasta' => [
-            'label' => 'Fecha final',
+            'label' => $tipoReporte === 'certificados'
+                ? 'Fecha de emisión final'
+                : 'Fecha final',
             'tipo' => 'date',
         ],
     ];
@@ -734,6 +809,14 @@
         'reportes.digitalizaciones' => 'Digitalización',
     ];
 
+    if (
+        ($puedeConsultarCertificados ?? false)
+        && \Illuminate\Support\Facades\Route::has('reportes.certificados')
+    ) {
+        $navegacion['reportes.certificados'] =
+            'Certificados históricos';
+    }
+
     $colores = [
         'azul',
         'verde',
@@ -741,7 +824,6 @@
         'naranja',
     ];
 @endphp
-
 <style>
     .rep-detalle {
         --rep-primary: #17365d;
@@ -1892,6 +1974,28 @@
                                                     'digitalizacion'
                                                 ) }}
                                             </span>
+
+                                        @elseif ($tipo === 'digitalizacion_certificado')
+
+                                            @if ($registro->digitalizacion_id === null)
+
+                                                <span class="rd-badge naranja">
+                                                    Sin archivo digital
+                                                </span>
+
+                                            @elseif ((bool) $registro->digitalizacion_activa)
+
+                                                <span class="rd-badge verde">
+                                                    Digitalización activa
+                                                </span>
+
+                                            @else
+
+                                                <span class="rd-badge rojo">
+                                                    Archivo digital inactivo
+                                                </span>
+
+                                            @endif
 
                                         @elseif ($tipo === 'estado_solicitud')
 

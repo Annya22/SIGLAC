@@ -668,6 +668,15 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
         ->middleware('permiso:reportes.ver')
         ->name('reportes.digitalizaciones');
 
+    // R08 - Reporte de certificados históricos
+
+    Route::get('/reportes/certificados', [ReporteController::class, 'certificados'])
+        ->middleware([
+            'permiso:reportes.ver',
+            'permiso:certificados.ver',
+        ])
+        ->name('reportes.certificados');
+
     // Exportación de reportes CSV y PDF
 
     Route::get(
@@ -716,3 +725,5 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
 */
 
 require __DIR__ . '/certificados.php';
+require __DIR__ . '/digitalizaciones-ocr.php';
+require __DIR__ . '/solicitudes-certificados.php';

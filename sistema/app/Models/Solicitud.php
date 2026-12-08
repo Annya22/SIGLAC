@@ -149,6 +149,38 @@ class Solicitud extends Model
 
     /*
     |--------------------------------------------------------------------------
+    | Certificados históricos vinculados
+    |--------------------------------------------------------------------------
+    */
+
+    public function solicitudCertificados()
+    {
+        return $this->hasMany(
+            SolicitudCertificado::class,
+            'solicitud_id'
+        );
+    }
+
+    public function certificados()
+    {
+        return $this->belongsToMany(
+            Certificado::class,
+            'solicitud_certificados',
+            'solicitud_id',
+            'certificado_id'
+        )
+            ->withPivot([
+                'id',
+                'observaciones',
+                'activo',
+                'created_by',
+                'updated_by',
+            ])
+            ->withTimestamps();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Historial de atención
     |--------------------------------------------------------------------------
     */

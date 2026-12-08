@@ -749,6 +749,15 @@
     $puedeGestionarVinculos =
         $puedeVincularDocumentos && $solicitudAbierta;
 
+    $puedeConsultarCertificados =
+        $usuario->hasPermission('solicitudes.ver')
+        && $usuario->hasPermission('certificados.ver');
+
+    $puedeGestionarCertificados =
+        $puedeConsultarCertificados
+        && $puedeGestionarVinculos
+        && $solicitud->fecha_cierre === null;
+
     $estadosPermitidos = match ($solicitud->estado) {
         'en_busqueda' => [
             'observada' => 'Observada',
@@ -1033,7 +1042,6 @@
     ];
 
 @endphp
-
 <div class="detail-wrapper">
 
     {{-- ENCABEZADO --}}
@@ -2095,7 +2103,6 @@
                                     @endforeach
 
                                 </div>
-
                                 {{--
                                 |--------------------------------------------------------------------------
                                 | UBICACIÓN FÍSICA DEL ACTA DE SUBSANACIÓN
@@ -2595,6 +2602,186 @@
 
     {{--
     |--------------------------------------------------------------------------
+    | CERTIFICADOS HISTÓRICOS VINCULADOS
+    |--------------------------------------------------------------------------
+    --}}
+
+    @if ($puedeConsultarCertificados)
+
+        <div
+            class="card section-card"
+            id="certificados-vinculados"
+        >
+
+            <div class="document-section-header">
+
+                <h3 class="document-section-title">
+
+                    Certificados históricos vinculados
+
+                </h3>
+
+                <div class="document-section-actions">
+
+                    <a
+                        href="{{ route(
+                            'solicitudes.certificados.index',
+                            $solicitud
+                        ) }}"
+                        class="btn btn-primary"
+                    >
+
+                        @if ($puedeGestionarCertificados)
+
+                            Buscar y vincular certificados
+
+                        @else
+
+                            Consultar certificados históricos
+
+                        @endif
+
+                    </a>
+
+                    @if ($usuario->hasPermission('busquedas.ver'))
+
+                        <a
+                            href="{{ route(
+                                'busqueda.index',
+                                ['tipo' => 'certificados']
+                            ) }}"
+                            class="btn btn-secondary"
+                        >
+
+                            Búsqueda académica avanzada
+
+                        </a>
+
+                    @endif
+
+                </div>
+
+            </div>
+
+            <p class="observation-description">
+
+                Consulte los certificados históricos asociados
+                a esta solicitud, su información académica,
+                ubicación física y los documentos digitalizados
+                disponibles, de acuerdo con los permisos asignados.
+
+                Las vinculaciones permiten mantener la trazabilidad
+                de los certificados localizados durante el proceso
+                de búsqueda y atención documental.
+
+            </p>
+
+            @if ($puedeGestionarCertificados)
+
+                <div class="document-location">
+
+                    <strong>
+
+                        Gestión documental habilitada:
+
+                    </strong>
+
+                    <div style="margin-top: 5px;">
+
+                        Puede buscar, vincular, reactivar y
+                        desvincular certificados históricos
+                        relacionados con la atención de
+                        esta solicitud.
+
+                    </div>
+
+                    <div style="margin-top: 8px;">
+
+                        Utilice la opción Buscar y vincular
+                        certificados para consultar los registros
+                        asociados y localizar nuevos documentos.
+
+                    </div>
+
+                </div>
+
+                <div class="observation-notice">
+
+                    <strong>Consideraciones:</strong>
+
+                    La vinculación de certificados históricos
+                    no modifica automáticamente el estado
+                    de la solicitud.
+
+                    Los vínculos desactivados podrán recuperarse
+                    siempre que la solicitud permanezca abierta
+                    y se cumplan las condiciones de validación
+                    del registro documental.
+
+                    Las operaciones de vinculación, reactivación
+                    y desvinculación quedarán registradas en
+                    el historial de atención.
+
+                </div>
+
+            @else
+
+                <div
+                    class="observation-notice"
+                    style="margin-top: 0;"
+                >
+
+                    <strong>Modo de consulta:</strong>
+
+                    Los certificados históricos asociados
+                    permanecen disponibles para consulta,
+                    de acuerdo con los permisos asignados.
+
+                    @if ($solicitudCerrada || $solicitud->fecha_cierre !== null)
+
+                        <div style="margin-top: 8px;">
+
+                            La solicitud se encuentra cerrada
+                            o tiene una fecha de cierre registrada.
+
+                            No se permite modificar las vinculaciones
+                            documentales mientras permanezca en
+                            esta condición.
+
+                        </div>
+
+                    @elseif (!$puedeVincularDocumentos)
+
+                        <div style="margin-top: 8px;">
+
+                            Su perfil de usuario no cuenta
+                            con autorización para modificar
+                            las vinculaciones documentales.
+
+                        </div>
+
+                    @else
+
+                        <div style="margin-top: 8px;">
+
+                            El estado actual de la solicitud
+                            no permite modificar las vinculaciones
+                            de certificados históricos.
+
+                        </div>
+
+                    @endif
+
+                </div>
+
+            @endif
+
+        </div>
+
+    @endif
+
+    {{--
+    |--------------------------------------------------------------------------
     | REGISTRAR OBSERVACIONES DE SEGUIMIENTO
     |--------------------------------------------------------------------------
     --}}
@@ -2731,8 +2918,7 @@
         </div>
 
     @endif
-
-    {{--
+     {{--
     |--------------------------------------------------------------------------
     | CIERRE DE SOLICITUD
     |--------------------------------------------------------------------------
@@ -2948,9 +3134,10 @@
 
                     Una vez cerrada la solicitud, no será posible
                     modificar los registros identificados, cambiar
-                    su estado, vincular o desvincular actas y
-                    subsanaciones ni registrar nuevas observaciones
-                    de seguimiento hasta que sea reabierta.
+                    su estado, vincular o desvincular actas,
+                    subsanaciones y certificados históricos ni
+                    registrar nuevas observaciones de seguimiento
+                    hasta que sea reabierta.
 
                     <div style="margin-top: 8px;">
 
@@ -3100,12 +3287,13 @@
                     <div style="margin-top: 8px;">
 
                         Los datos originales de la solicitud,
-                        las actas y las subsanaciones vinculadas
+                        las actas, las subsanaciones y los
+                        certificados históricos vinculados
                         se conservarán.
 
                         Las operaciones de vinculación y desvinculación
                         estarán nuevamente disponibles para los usuarios
-                        que cuenten con el permiso correspondiente.
+                        que cuenten con los permisos correspondientes.
 
                     </div>
 
@@ -3666,5 +3854,4 @@
     })();
 
 </script>
-
 @endsection

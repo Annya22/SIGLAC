@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Búsqueda y localización | SIGLAC')
@@ -81,6 +82,34 @@
         color: #344054;
         font-size: 12px;
         font-weight: 600;
+    }
+
+    .results-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+    }
+
+    .summary-item {
+        padding: 16px;
+        border: 1px solid #eaecf0;
+        border-radius: 8px;
+        background: #ffffff;
+    }
+
+    .summary-label {
+        color: #667085;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .summary-value {
+        display: block;
+        margin-top: 7px;
+        color: #17365d;
+        font-size: 25px;
+        font-weight: 700;
     }
 
     .result-card {
@@ -191,7 +220,10 @@
         color: #b54708;
     }
 
-    .students-section {
+    .students-section,
+    .documents-section,
+    .periods-section,
+    .related-section {
         margin-top: 18px;
         padding-top: 16px;
         border-top: 1px solid #eaecf0;
@@ -212,6 +244,69 @@
         font-size: 12px;
     }
 
+    .document-item {
+        padding: 14px;
+        margin-bottom: 10px;
+        border: 1px solid #eaecf0;
+        border-radius: 7px;
+        background: #f9fafb;
+    }
+
+    .document-name {
+        margin-bottom: 8px;
+        color: #17365d;
+        font-size: 14px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .document-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .document-status {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    .status-label {
+        padding: 5px 9px;
+        border-radius: 12px;
+        background: #eaecf0;
+        color: #344054;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .academic-table-container {
+        overflow-x: auto;
+    }
+
+    .academic-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    .academic-table th,
+    .academic-table td {
+        padding: 10px 12px;
+        text-align: left;
+        border-bottom: 1px solid #eaecf0;
+    }
+
+    .academic-table th {
+        background: #f9fafb;
+        color: #344054;
+        font-weight: 600;
+    }
+
     .empty-state {
         padding: 38px 20px;
         text-align: center;
@@ -229,6 +324,16 @@
 
     .pagination-container {
         margin-top: 20px;
+    }
+
+    .search-error {
+        padding: 14px;
+        margin-bottom: 18px;
+        border: 1px solid #fecdca;
+        border-radius: 7px;
+        background: #fef3f2;
+        color: #b42318;
+        font-size: 13px;
     }
 
     @media (max-width: 1000px) {
@@ -252,7 +357,8 @@
     }
 
     @media (max-width: 600px) {
-        .filters-grid {
+        .filters-grid,
+        .results-summary {
             grid-template-columns: 1fr;
         }
 
@@ -263,19 +369,84 @@
     }
 </style>
 
+@php
+
+    /*
+    |--------------------------------------------------------------------------
+    | Etiquetas de ubicación física
+    |--------------------------------------------------------------------------
+    */
+
+    $camposUbicacion = [
+        'sede' => 'Sede',
+        'ambiente' => 'Ambiente',
+        'archivo' => 'Archivo',
+        'estante' => 'Estante',
+        'caja' => 'Caja',
+        'libro_tomo' => 'Libro / tomo',
+        'referencia' => 'Referencia',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Etiquetas de estados documentales
+    |--------------------------------------------------------------------------
+    */
+
+    $estadosOcr = [
+        'pendiente' => 'Pendiente',
+        'procesando' => 'Procesando',
+        'procesado' => 'Procesado',
+        'error' => 'Error',
+    ];
+
+    $estadosRevision = [
+        'pendiente' => 'Pendiente',
+        'en_revision' => 'En revisión',
+        'validado' => 'Validado',
+        'observado' => 'Observado',
+        'rechazado' => 'Rechazado',
+    ];
+
+@endphp
+
+{{-- ENCABEZADO --}}
+
 <div class="page-header">
 
     <div>
+
         <h2>Búsqueda y localización</h2>
 
         <p>
-            Busque actas históricas por estudiante, institución,
-            número de acta, año, nivel o grado y consulte su
-            ubicación física.
+            Consulte actas académicas, certificados históricos,
+            estudiantes asociados y documentos digitalizados,
+            incluyendo su ubicación física.
         </p>
+
     </div>
 
 </div>
+
+{{-- ERRORES DE VALIDACIÓN --}}
+
+@if ($errors->any())
+
+    <div class="search-error">
+
+        <strong>Revise los criterios de búsqueda.</strong>
+
+        @foreach ($errors->all() as $error)
+
+            <div>{{ $error }}</div>
+
+        @endforeach
+
+    </div>
+
+@endif
+
+{{-- FORMULARIO DE BÚSQUEDA --}}
 
 <div class="card search-card">
 
@@ -296,18 +467,74 @@
                 name="buscar"
                 class="search-input"
                 value="{{ $buscar }}"
-                placeholder="Estudiante, DNI, número de acta o institución..."
+                maxlength="250"
+                placeholder="Estudiante, DNI, acta, serie o código modular..."
                 autocomplete="off"
             >
 
             <div class="search-help">
-                Puede escribir nombres, apellidos, número de documento,
-                número de acta o nombre de la institución educativa.
+
+                Puede escribir nombres, apellidos, número de
+                documento, número de acta, serie del certificado,
+                código modular o institución educativa.
+
+                Los resultados se muestran según los permisos
+                asignados a su usuario.
+
             </div>
 
         </div>
 
         <div class="filters-grid">
+
+            {{-- TIPO DE DOCUMENTO --}}
+
+            <div class="filter-group">
+
+                <label for="tipo">
+                    Tipo de documento
+                </label>
+
+                <select
+                    id="tipo"
+                    name="tipo"
+                    class="filter-control"
+                >
+
+                    <option
+                        value="todos"
+                        @selected($tipo === 'todos')
+                    >
+                        Todos los permitidos
+                    </option>
+
+                    @if ($puedeVerActas)
+
+                        <option
+                            value="actas"
+                            @selected($tipo === 'actas')
+                        >
+                            Actas académicas
+                        </option>
+
+                    @endif
+
+                    @if ($puedeVerCertificados)
+
+                        <option
+                            value="certificados"
+                            @selected($tipo === 'certificados')
+                        >
+                            Certificados históricos
+                        </option>
+
+                    @endif
+
+                </select>
+
+            </div>
+
+            {{-- INSTITUCIÓN EDUCATIVA --}}
 
             <div class="filter-group">
 
@@ -320,6 +547,7 @@
                     name="institucion_id"
                     class="filter-control"
                 >
+
                     <option value="">
                         Todas las instituciones
                     </option>
@@ -328,9 +556,20 @@
 
                         <option
                             value="{{ $institucion->id }}"
-                            @selected((string) $institucionId === (string) $institucion->id)
+                            @selected(
+                                (string) $institucionId ===
+                                (string) $institucion->id
+                            )
                         >
+
                             {{ $institucion->nombre }}
+
+                            @if ($institucion->codigo_modular)
+
+                                — {{ $institucion->codigo_modular }}
+
+                            @endif
+
                         </option>
 
                     @endforeach
@@ -338,6 +577,8 @@
                 </select>
 
             </div>
+
+            {{-- NIVEL EDUCATIVO --}}
 
             <div class="filter-group">
 
@@ -350,6 +591,7 @@
                     name="nivel_id"
                     class="filter-control"
                 >
+
                     <option value="">
                         Todos los niveles
                     </option>
@@ -358,9 +600,14 @@
 
                         <option
                             value="{{ $nivel->id }}"
-                            @selected((string) $nivelId === (string) $nivel->id)
+                            @selected(
+                                (string) $nivelId ===
+                                (string) $nivel->id
+                            )
                         >
+
                             {{ $nivel->nombre }}
+
                         </option>
 
                     @endforeach
@@ -368,6 +615,8 @@
                 </select>
 
             </div>
+
+            {{-- GRADO ACADÉMICO --}}
 
             <div class="filter-group">
 
@@ -380,6 +629,7 @@
                     name="grado_id"
                     class="filter-control"
                 >
+
                     <option value="">
                         Todos los grados
                     </option>
@@ -388,9 +638,15 @@
 
                         <option
                             value="{{ $grado->id }}"
-                            @selected((string) $gradoId === (string) $grado->id)
+                            data-nivel="{{ $grado->nivel_id }}"
+                            @selected(
+                                (string) $gradoId ===
+                                (string) $grado->id
+                            )
                         >
+
                             {{ $grado->nombre }}
+
                         </option>
 
                     @endforeach
@@ -399,10 +655,12 @@
 
             </div>
 
+            {{-- AÑO ACADÉMICO --}}
+
             <div class="filter-group">
 
                 <label for="anio">
-                    Año
+                    Año académico
                 </label>
 
                 <input
@@ -420,6 +678,8 @@
 
         </div>
 
+        {{-- ACCIONES DE BÚSQUEDA --}}
+
         <div class="search-actions">
 
             <button
@@ -431,6 +691,7 @@
 
             @if (
                 $buscar !== '' ||
+                $tipo !== 'todos' ||
                 ! empty($institucionId) ||
                 ! empty($nivelId) ||
                 ! empty($gradoId) ||
@@ -452,295 +713,422 @@
 
 </div>
 
-<div class="card">
+{{-- RESUMEN DE RESULTADOS --}}
 
-    <div class="results-header">
+<div class="results-summary">
 
-        <h3>
-            Resultados
-        </h3>
+    <div class="summary-item">
 
-        <span class="results-count">
-            {{ $actas->total() }}
-            {{ $actas->total() === 1 ? 'documento encontrado' : 'documentos encontrados' }}
-        </span>
+        <div class="summary-label">
+            Total de documentos
+        </div>
+
+        <strong class="summary-value">
+            {{ $totalResultados }}
+        </strong>
 
     </div>
 
-    @forelse ($actas as $acta)
+    <div class="summary-item">
 
-        @php
-            $ubicacion = $acta->ubicacion;
+        <div class="summary-label">
+            Actas encontradas
+        </div>
 
-            $estudiantesActivos = $acta->estudiantes
-                ->filter(function ($estudiante) {
-                    return (bool) ($estudiante->pivot->activo ?? true);
-                });
+        <strong class="summary-value">
+            {{ $actas?->total() ?? '—' }}
+        </strong>
 
-            $codigoUbicacion = $ubicacion
-                ? ($ubicacion->codigo
-                    ?? $ubicacion->codigo_ubicacion
-                    ?? null)
-                : null;
-        @endphp
+    </div>
 
-        <div class="result-card">
+    <div class="summary-item">
 
-            <div class="result-top">
+        <div class="summary-label">
+            Certificados encontrados
+        </div>
 
-                <div>
+        <strong class="summary-value">
+            {{ $certificados?->total() ?? '—' }}
+        </strong>
 
-                    <h4 class="result-title">
-                        {{ $acta->numero_acta ?: 'Acta sin número registrado' }}
-                    </h4>
+    </div>
 
-                    <p class="result-subtitle">
+</div>
 
-                        {{ $acta->tipoActa?->nombre ?? 'Tipo de acta no registrado' }}
+{{-- CONTROL DE PERMISOS --}}
 
-                        ·
+@if (!$puedeVerActas && !$puedeVerCertificados)
 
-                        {{ $acta->institucionEducativa?->nombre ?? 'Institución no registrada' }}
+    <div class="card search-card">
 
-                    </p>
+        <div class="empty-state">
 
-                </div>
+            <strong>
+                Consulta no disponible.
+            </strong>
 
-                <div class="acta-year">
-                    {{ $acta->anio ?: 'S/A' }}
-                </div>
+            Su usuario no dispone de permisos para consultar
+            actas académicas ni certificados históricos.
 
-            </div>
+        </div>
 
-            <div class="result-content">
+    </div>
 
-                <div class="result-grid">
+@elseif ($actas === null && $certificados === null)
 
-                    {{-- INFORMACIÓN DEL DOCUMENTO --}}
+    <div class="card search-card">
+
+        <div class="empty-state">
+
+            <strong>
+                Tipo de documento no disponible.
+            </strong>
+
+            Seleccione un tipo de documento permitido.
+
+        </div>
+
+    </div>
+
+@endif
+
+{{-- ====================================================== --}}
+{{-- RESULTADOS DE ACTAS ACADÉMICAS                         --}}
+{{-- ====================================================== --}}
+
+@if ($actas !== null)
+
+    <div class="card search-card">
+
+        <div class="results-header">
+
+            <h3>Actas académicas</h3>
+
+            <span class="results-count">
+
+                {{ $actas->total() }}
+
+                {{ $actas->total() === 1
+                    ? 'documento encontrado'
+                    : 'documentos encontrados' }}
+
+            </span>
+
+        </div>
+
+        @forelse ($actas as $acta)
+
+            @php
+
+                $ubicacion = $acta->ubicacion;
+
+                $codigoUbicacion = $ubicacion
+                    ? (
+                        $ubicacion->codigo
+                        ?? $ubicacion->codigo_ubicacion
+                        ?? null
+                    )
+                    : null;
+
+            @endphp
+
+            <div class="result-card">
+
+                <div class="result-top">
+
                     <div>
 
-                        <h5 class="section-title">
-                            Información del acta
-                        </h5>
+                        <h4 class="result-title">
 
-                        <div class="data-list">
+                            {{ $acta->numero_acta
+                                ?: 'Acta sin número registrado' }}
 
-                            <div class="data-row">
-                                <div class="data-label">
-                                    Número:
-                                </div>
+                        </h4>
 
-                                <div class="data-value">
-                                    {{ $acta->numero_acta ?: 'No registrado' }}
-                                </div>
+                        <p class="result-subtitle">
+
+                            {{ $acta->tipoActa?->nombre
+                                ?? 'Tipo de acta no registrado' }}
+
+                            ·
+
+                            {{ $acta->institucionEducativa?->nombre
+                                ?? 'Institución no registrada' }}
+
+                        </p>
+
+                    </div>
+
+                    <div class="acta-year">
+
+                        {{ $acta->anio ?: 'S/A' }}
+
+                    </div>
+
+                </div>
+
+                <div class="result-content">
+
+                    <div class="result-grid">
+
+                        {{-- INFORMACIÓN DEL ACTA --}}
+
+                        <div>
+
+                            <h5 class="section-title">
+                                Información del acta
+                            </h5>
+
+                            <div class="data-list">
+
+                                @php
+
+                                    $datosActa = [
+                                        'Número' => $acta->numero_acta,
+                                        'Año' => $acta->anio,
+                                        'Tipo de acta' => $acta->tipoActa?->nombre,
+                                        'Institución' => $acta->institucionEducativa?->nombre,
+                                        'Código modular' => $acta->institucionEducativa?->codigo_modular,
+                                        'Nivel' => $acta->nivel?->nombre,
+                                        'Grado' => $acta->grado?->nombre,
+                                        'Sección' => $acta->seccion,
+                                    ];
+
+                                @endphp
+
+                                @foreach ($datosActa as $etiqueta => $valor)
+
+                                    <div class="data-row">
+
+                                        <div class="data-label">
+                                            {{ $etiqueta }}:
+                                        </div>
+
+                                        <div class="data-value">
+                                            {{ $valor ?: 'No registrado' }}
+                                        </div>
+
+                                    </div>
+
+                                @endforeach
+
                             </div>
 
-                            <div class="data-row">
-                                <div class="data-label">
-                                    Año:
+                        </div>
+
+                        {{-- UBICACIÓN FÍSICA DEL ACTA --}}
+
+                        <div>
+
+                            @if ($ubicacion)
+
+                                <div class="location-box">
+
+                                    <div class="location-title">
+                                        Ubicación física localizada
+                                    </div>
+
+                                    <div class="data-list">
+
+                                        <div class="data-row">
+
+                                            <div class="data-label">
+                                                Código:
+                                            </div>
+
+                                            <div class="data-value">
+
+                                                {{ $codigoUbicacion
+                                                    ?: 'No registrado' }}
+
+                                            </div>
+
+                                        </div>
+
+                                        @foreach ($camposUbicacion as $campo => $etiqueta)
+
+                                            <div class="data-row">
+
+                                                <div class="data-label">
+                                                    {{ $etiqueta }}:
+                                                </div>
+
+                                                <div class="data-value">
+
+                                                    {{ $ubicacion->{$campo}
+                                                        ?: 'No registrado' }}
+
+                                                </div>
+
+                                            </div>
+
+                                        @endforeach
+
+                                    </div>
+
                                 </div>
 
-                                <div class="data-value">
-                                    {{ $acta->anio ?: 'No registrado' }}
-                                </div>
-                            </div>
+                            @else
 
-                            <div class="data-row">
-                                <div class="data-label">
-                                    Institución:
-                                </div>
+                                <div class="location-box no-location">
 
-                                <div class="data-value">
-                                    {{ $acta->institucionEducativa?->nombre ?? 'No registrada' }}
-                                </div>
-                            </div>
+                                    <div class="location-title">
+                                        Ubicación física pendiente
+                                    </div>
 
-                            <div class="data-row">
-                                <div class="data-label">
-                                    Nivel:
+                                    <div class="data-value">
+
+                                        Esta acta todavía no tiene
+                                        una ubicación física registrada
+                                        en SIGLAC.
+
+                                    </div>
+
                                 </div>
 
-                                <div class="data-value">
-                                    {{ $acta->nivel?->nombre ?? 'No registrado' }}
-                                </div>
-                            </div>
-
-                            <div class="data-row">
-                                <div class="data-label">
-                                    Grado:
-                                </div>
-
-                                <div class="data-value">
-                                    {{ $acta->grado?->nombre ?? 'No registrado' }}
-                                </div>
-                            </div>
-
-                            <div class="data-row">
-                                <div class="data-label">
-                                    Sección:
-                                </div>
-
-                                <div class="data-value">
-                                    {{ $acta->seccion ?: 'No registrada' }}
-                                </div>
-                            </div>
+                            @endif
 
                         </div>
 
                     </div>
 
-                    {{-- UBICACIÓN FÍSICA --}}
-                    <div>
+                    {{-- ESTUDIANTES ASOCIADOS --}}
 
-                        @if ($ubicacion)
+                    @if ($puedeVerEstudiantes)
 
-                            <div class="location-box">
+                        <div class="students-section">
 
-                                <div class="location-title">
-                                    Ubicación física localizada
-                                </div>
+                            <h5 class="section-title">
 
-                                <div class="data-list">
+                                Estudiantes asociados
+                                ({{ $acta->estudiantes->count() }})
 
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Código:
-                                        </div>
+                            </h5>
 
-                                        <div class="data-value">
-                                            {{ $codigoUbicacion ?: 'No registrado' }}
-                                        </div>
-                                    </div>
+                            @if ($acta->estudiantes->isNotEmpty())
 
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Sede:
-                                        </div>
+                                <div class="student-tags">
 
-                                        <div class="data-value">
-                                            {{ $ubicacion->sede ?: 'No registrada' }}
-                                        </div>
-                                    </div>
+                                    @foreach ($acta->estudiantes as $estudiante)
 
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Ambiente:
-                                        </div>
+                                        <span class="student-tag">
 
-                                        <div class="data-value">
-                                            {{ $ubicacion->ambiente ?: 'No registrado' }}
-                                        </div>
-                                    </div>
+                                            {{ $estudiante->apellido_paterno }}
 
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Archivo:
-                                        </div>
+                                            {{ $estudiante->apellido_materno }}
 
-                                        <div class="data-value">
-                                            {{ $ubicacion->archivo ?: 'No registrado' }}
-                                        </div>
-                                    </div>
+                                            {{ $estudiante->nombres }}
 
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Estante:
-                                        </div>
+                                        </span>
 
-                                        <div class="data-value">
-                                            {{ $ubicacion->estante ?: 'No registrado' }}
-                                        </div>
-                                    </div>
-
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Caja:
-                                        </div>
-
-                                        <div class="data-value">
-                                            {{ $ubicacion->caja ?: 'No registrada' }}
-                                        </div>
-                                    </div>
-
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Libro / tomo:
-                                        </div>
-
-                                        <div class="data-value">
-                                            {{ $ubicacion->libro_tomo ?: 'No registrado' }}
-                                        </div>
-                                    </div>
-
-                                    <div class="data-row">
-                                        <div class="data-label">
-                                            Referencia:
-                                        </div>
-
-                                        <div class="data-value">
-                                            {{ $ubicacion->referencia ?: 'No registrada' }}
-                                        </div>
-                                    </div>
+                                    @endforeach
 
                                 </div>
 
-                            </div>
+                            @else
 
-                        @else
+                                <span class="data-value">
 
-                            <div class="location-box no-location">
-
-                                <div class="location-title">
-                                    Ubicación física pendiente
-                                </div>
-
-                                <div class="data-value">
-                                    Esta acta todavía no tiene una ubicación
-                                    física confirmada en SIGLAC.
-                                </div>
-
-                            </div>
-
-                        @endif
-
-                    </div>
-
-                </div>
-
-                {{-- ESTUDIANTES --}}
-                <div class="students-section">
-
-                    <h5 class="section-title">
-                        Estudiantes asociados
-                    </h5>
-
-                    @if ($estudiantesActivos->isNotEmpty())
-
-                        <div class="student-tags">
-
-                            @foreach ($estudiantesActivos as $estudiante)
-
-                                <span class="student-tag">
-
-                                    {{ $estudiante->apellido_paterno }}
-
-                                    @if ($estudiante->apellido_materno)
-                                        {{ $estudiante->apellido_materno }}
-                                    @endif
-
-                                    {{ $estudiante->nombres }}
+                                    No hay estudiantes activos
+                                    asociados a esta acta.
 
                                 </span>
 
-                            @endforeach
+                            @endif
 
                         </div>
 
-                    @else
+                    @endif
 
-                        <span class="data-value">
-                            No hay estudiantes activos asociados a esta acta.
-                        </span>
+                    {{-- DOCUMENTOS DIGITALIZADOS DEL ACTA --}}
+
+                    @if ($puedeVerDigitalizaciones)
+
+                        <div class="documents-section">
+
+                            <h5 class="section-title">
+
+                                Documentos digitalizados
+                                ({{ $acta->digitalizaciones->count() }})
+
+                            </h5>
+
+                            @forelse ($acta->digitalizaciones as $documento)
+
+                                <div class="document-item">
+
+                                    <div class="document-name">
+
+                                        {{ $documento->nombre_original }}
+
+                                    </div>
+
+                                    <div class="document-status">
+
+                                        <span class="status-label">
+
+                                            OCR:
+
+                                            {{ $estadosOcr[$documento->estado_ocr]
+                                                ?? $documento->estado_ocr
+                                                ?? 'No registrado' }}
+
+                                        </span>
+
+                                        <span class="status-label">
+
+                                            Revisión:
+
+                                            {{ $estadosRevision[$documento->estado_revision]
+                                                ?? $documento->estado_revision
+                                                ?? 'No registrada' }}
+
+                                        </span>
+
+                                    </div>
+
+                                    <div class="document-actions">
+
+                                        <a
+                                            href="{{ route(
+                                                'digitalizaciones.ocr.estado',
+                                                $documento
+                                            ) }}"
+                                            class="btn btn-secondary"
+                                        >
+                                            Consultar estado documental
+                                        </a>
+
+                                        @if ($puedeDescargar)
+
+                                            <a
+                                                href="{{ route(
+                                                    'digitalizaciones.descargar',
+                                                    $documento
+                                                ) }}"
+                                                class="btn btn-primary"
+                                            >
+                                                Descargar documento
+                                            </a>
+
+                                        @endif
+
+                                    </div>
+
+                                </div>
+
+                            @empty
+
+                                <span class="data-value">
+
+                                    No existen documentos digitalizados
+                                    activos vinculados a esta acta.
+
+                                </span>
+
+                            @endforelse
+
+                        </div>
 
                     @endif
 
@@ -748,30 +1136,654 @@
 
             </div>
 
+        @empty
+
+            <div class="empty-state">
+
+                <strong>
+                    No se encontraron actas.
+                </strong>
+
+                Revise los criterios ingresados
+                e intente nuevamente.
+
+            </div>
+
+        @endforelse
+
+        @if ($actas->hasPages())
+
+            <div class="pagination-container">
+
+                {{ $actas->links() }}
+
+            </div>
+
+        @endif
+
+    </div>
+
+@endif
+
+{{-- ====================================================== --}}
+{{-- RESULTADOS DE CERTIFICADOS HISTÓRICOS                   --}}
+{{-- ====================================================== --}}
+
+@if ($certificados !== null)
+
+    <div class="card search-card">
+
+        <div class="results-header">
+
+            <h3>Certificados históricos</h3>
+
+            <span class="results-count">
+
+                {{ $certificados->total() }}
+
+                {{ $certificados->total() === 1
+                    ? 'documento encontrado'
+                    : 'documentos encontrados' }}
+
+            </span>
+
         </div>
 
-    @empty
+        @forelse ($certificados as $certificado)
 
-        <div class="empty-state">
+            @php
 
-            <strong>
-                No se encontraron documentos.
-            </strong>
+                $ubicacion = $certificado->ubicacion;
 
-            Revise los criterios ingresados e intente nuevamente.
+                $codigoUbicacion = $ubicacion
+                    ? (
+                        $ubicacion->codigo
+                        ?? $ubicacion->codigo_ubicacion
+                        ?? null
+                    )
+                    : null;
 
-        </div>
+            @endphp
 
-    @endforelse
+            <div class="result-card">
 
-    @if ($actas->hasPages())
+                <div class="result-top">
 
-        <div class="pagination-container">
-            {{ $actas->links() }}
-        </div>
+                    <div>
 
-    @endif
+                        <h4 class="result-title">
 
-</div>
+                            Certificado
+
+                            {{ $certificado->numero_serie
+                                ?: 'Sin número de serie' }}
+
+                        </h4>
+
+                        <p class="result-subtitle">
+
+                            {{ $certificado->institucionEducativa?->nombre
+                                ?? 'Institución no registrada' }}
+
+                        </p>
+
+                    </div>
+
+                    <div class="acta-year">
+
+                        {{ $certificado->fecha_emision?->format('d/m/Y')
+                            ?? 'Sin fecha' }}
+
+                    </div>
+
+                </div>
+
+                <div class="result-content">
+
+                    <div class="result-grid">
+
+                        {{-- INFORMACIÓN DEL CERTIFICADO --}}
+
+                        <div>
+
+                            <h5 class="section-title">
+                                Información del certificado
+                            </h5>
+
+                            <div class="data-list">
+
+                                @php
+
+                                    $datosCertificado = [
+                                        'Número de serie' => $certificado->numero_serie,
+                                        'Fecha de emisión' => $certificado->fecha_emision?->format('d/m/Y'),
+                                        'Institución' => $certificado->institucionEducativa?->nombre,
+                                        'Código modular' => $certificado->institucionEducativa?->codigo_modular,
+                                        'Nivel' => $certificado->nivel?->nombre,
+                                    ];
+
+                                @endphp
+
+                                @foreach ($datosCertificado as $etiqueta => $valor)
+
+                                    <div class="data-row">
+
+                                        <div class="data-label">
+                                            {{ $etiqueta }}:
+                                        </div>
+
+                                        <div class="data-value">
+
+                                            {{ $valor ?: 'No registrado' }}
+
+                                        </div>
+
+                                    </div>
+
+                                @endforeach
+
+                            </div>
+
+                            {{-- ESTUDIANTE TITULAR --}}
+
+                            @if ($puedeVerEstudiantes)
+
+                                <div class="students-section">
+
+                                    <h5 class="section-title">
+                                        Estudiante titular
+                                    </h5>
+
+                                    @if ($certificado->estudiante)
+
+                                        <div class="data-list">
+
+                                            <div class="data-row">
+
+                                                <div class="data-label">
+                                                    Estudiante:
+                                                </div>
+
+                                                <div class="data-value">
+
+                                                    {{ $certificado->estudiante->apellido_paterno }}
+
+                                                    {{ $certificado->estudiante->apellido_materno }}
+
+                                                    {{ $certificado->estudiante->nombres }}
+
+                                                </div>
+
+                                            </div>
+
+                                            <div class="data-row">
+
+                                                <div class="data-label">
+                                                    Documento:
+                                                </div>
+
+                                                <div class="data-value">
+
+                                                    {{ $certificado->estudiante->numero_documento
+                                                        ?: 'No registrado' }}
+
+                                                </div>
+
+                                            </div>
+
+                                        </div>
+
+                                    @else
+
+                                        <span class="data-value">
+
+                                            No se encuentra disponible
+                                            un estudiante titular activo.
+
+                                        </span>
+
+                                    @endif
+
+                                </div>
+
+                            @endif
+
+                        </div>
+
+                        {{-- UBICACIÓN FÍSICA DEL CERTIFICADO --}}
+
+                        <div>
+
+                            @if ($ubicacion)
+
+                                <div class="location-box">
+
+                                    <div class="location-title">
+                                        Ubicación física localizada
+                                    </div>
+
+                                    <div class="data-list">
+
+                                        <div class="data-row">
+
+                                            <div class="data-label">
+                                                Código:
+                                            </div>
+
+                                            <div class="data-value">
+
+                                                {{ $codigoUbicacion
+                                                    ?: 'No registrado' }}
+
+                                            </div>
+
+                                        </div>
+
+                                        @foreach ($camposUbicacion as $campo => $etiqueta)
+
+                                            <div class="data-row">
+
+                                                <div class="data-label">
+                                                    {{ $etiqueta }}:
+                                                </div>
+
+                                                <div class="data-value">
+
+                                                    {{ $ubicacion->{$campo}
+                                                        ?: 'No registrado' }}
+
+                                                </div>
+
+                                            </div>
+
+                                        @endforeach
+
+                                    </div>
+
+                                </div>
+
+                            @else
+
+                                <div class="location-box no-location">
+
+                                    <div class="location-title">
+                                        Ubicación física pendiente
+                                    </div>
+
+                                    <div class="data-value">
+
+                                        Este certificado todavía no
+                                        tiene una ubicación física
+                                        registrada en SIGLAC.
+
+                                    </div>
+
+                                </div>
+
+                            @endif
+
+                        </div>
+
+                    </div>
+
+                    {{-- PERIODOS ACADÉMICOS --}}
+
+                    <div class="periods-section">
+
+                        <h5 class="section-title">
+
+                            Periodos académicos
+                            ({{ $certificado->periodos->count() }})
+
+                        </h5>
+
+                        <div class="academic-table-container">
+
+                            <table class="academic-table">
+
+                                <thead>
+
+                                    <tr>
+
+                                        <th>Año académico</th>
+
+                                        <th>Grado</th>
+
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+
+                                    @forelse ($certificado->periodos as $periodo)
+
+                                        <tr>
+
+                                            <td>
+
+                                                {{ $periodo->anio
+                                                    ?: 'No registrado' }}
+
+                                            </td>
+
+                                            <td>
+
+                                                {{ $periodo->grado?->nombre
+                                                    ?? 'No registrado' }}
+
+                                            </td>
+
+                                        </tr>
+
+                                    @empty
+
+                                        <tr>
+
+                                            <td colspan="2">
+
+                                                No existen periodos
+                                                académicos activos.
+
+                                            </td>
+
+                                        </tr>
+
+                                    @endforelse
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                    {{-- ACTAS RELACIONADAS --}}
+
+                    @if ($puedeVerActas)
+
+                        <div class="related-section">
+
+                            <h5 class="section-title">
+
+                                Actas relacionadas
+                                ({{ $certificado->actas->count() }})
+
+                            </h5>
+
+                            <div class="academic-table-container">
+
+                                <table class="academic-table">
+
+                                    <thead>
+
+                                        <tr>
+
+                                            <th>Número de acta</th>
+
+                                            <th>Año</th>
+
+                                            <th>Acción</th>
+
+                                        </tr>
+
+                                    </thead>
+
+                                    <tbody>
+
+                                        @forelse ($certificado->actas as $actaRelacionada)
+
+                                            <tr>
+
+                                                <td>
+
+                                                    {{ $actaRelacionada->numero_acta
+                                                        ?: 'No registrado' }}
+
+                                                </td>
+
+                                                <td>
+
+                                                    {{ $actaRelacionada->anio
+                                                        ?: 'No registrado' }}
+
+                                                </td>
+
+                                                <td>
+
+                                                    @if ($actaRelacionada->numero_acta)
+
+                                                        <a
+                                                            href="{{ route(
+                                                                'busqueda.index',
+                                                                [
+                                                                    'tipo' => 'actas',
+                                                                    'buscar' => $actaRelacionada->numero_acta,
+                                                                    'anio' => $actaRelacionada->anio,
+                                                                    'institucion_id' => $actaRelacionada->institucion_educativa_id,
+                                                                ]
+                                                            ) }}"
+                                                            class="btn btn-secondary"
+                                                        >
+                                                            Localizar acta
+                                                        </a>
+
+                                                    @else
+
+                                                        No disponible
+
+                                                    @endif
+
+                                                </td>
+
+                                            </tr>
+
+                                        @empty
+
+                                            <tr>
+
+                                                <td colspan="3">
+
+                                                    No existen actas
+                                                    activas relacionadas.
+
+                                                </td>
+
+                                            </tr>
+
+                                        @endforelse
+
+                                    </tbody>
+
+                                </table>
+
+                            </div>
+
+                        </div>
+
+                    @endif
+
+                    {{-- DOCUMENTO DIGITALIZADO DEL CERTIFICADO --}}
+
+                    @if ($puedeVerDigitalizaciones)
+
+                        <div class="documents-section">
+
+                            <h5 class="section-title">
+                                Documento digitalizado
+                            </h5>
+
+                            @if ($certificado->digitalizacion)
+
+                                @php
+
+                                    $documento = $certificado->digitalizacion;
+
+                                @endphp
+
+                                <div class="document-item">
+
+                                    <div class="document-name">
+
+                                        {{ $documento->nombre_original }}
+
+                                    </div>
+
+                                    <div class="document-status">
+
+                                        <span class="status-label">
+
+                                            OCR:
+
+                                            {{ $estadosOcr[$documento->estado_ocr]
+                                                ?? $documento->estado_ocr
+                                                ?? 'No registrado' }}
+
+                                        </span>
+
+                                        <span class="status-label">
+
+                                            Revisión:
+
+                                            {{ $estadosRevision[$documento->estado_revision]
+                                                ?? $documento->estado_revision
+                                                ?? 'No registrada' }}
+
+                                        </span>
+
+                                    </div>
+
+                                    <div class="document-actions">
+
+                                        <a
+                                            href="{{ route(
+                                                'digitalizaciones.ocr.estado',
+                                                $documento
+                                            ) }}"
+                                            class="btn btn-secondary"
+                                        >
+                                            Consultar estado documental
+                                        </a>
+
+                                        @if ($puedeDescargar)
+
+                                            <a
+                                                href="{{ route(
+                                                    'digitalizaciones.descargar',
+                                                    $documento
+                                                ) }}"
+                                                class="btn btn-primary"
+                                            >
+                                                Descargar documento
+                                            </a>
+
+                                        @endif
+
+                                    </div>
+
+                                </div>
+
+                            @else
+
+                                <span class="data-value">
+
+                                    No existe un documento digitalizado
+                                    activo vinculado a este certificado.
+
+                                </span>
+
+                            @endif
+
+                        </div>
+
+                    @endif
+
+                </div>
+
+            </div>
+
+        @empty
+
+            <div class="empty-state">
+
+                <strong>
+                    No se encontraron certificados.
+                </strong>
+
+                Revise los criterios ingresados
+                e intente nuevamente.
+
+            </div>
+
+        @endforelse
+
+        @if ($certificados->hasPages())
+
+            <div class="pagination-container">
+
+                {{ $certificados->links() }}
+
+            </div>
+
+        @endif
+
+    </div>
+
+@endif
+
+{{-- FILTRO DINÁMICO DE GRADOS POR NIVEL --}}
+
+<script>
+
+    document.addEventListener('DOMContentLoaded', function () {
+
+        const nivel = document.getElementById('nivel_id');
+        const grado = document.getElementById('grado_id');
+
+        if (!nivel || !grado) {
+            return;
+        }
+
+        function actualizarGrados() {
+
+            const nivelSeleccionado = nivel.value;
+
+            Array.from(grado.options).forEach(function (opcion) {
+
+                if (opcion.value === '') {
+
+                    opcion.hidden = false;
+                    opcion.disabled = false;
+
+                    return;
+                }
+
+                const nivelGrado = opcion.dataset.nivel;
+
+                const disponible =
+                    nivelSeleccionado === '' ||
+                    nivelGrado === nivelSeleccionado;
+
+                opcion.hidden = !disponible;
+                opcion.disabled = !disponible;
+
+                if (!disponible && opcion.selected) {
+
+                    grado.value = '';
+                }
+
+            });
+        }
+
+        nivel.addEventListener(
+            'change',
+            actualizarGrados
+        );
+
+        actualizarGrados();
+
+    });
+
+</script>
 
 @endsection

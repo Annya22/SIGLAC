@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Acta;
 use App\Models\Asignatura;
+use App\Models\Certificado;
 use App\Models\Estudiante;
 use App\Models\EventoSolicitud;
 use App\Models\Grado;
@@ -11,12 +12,14 @@ use App\Models\InstitucionEducativa;
 use App\Models\Nivel;
 use App\Models\Solicitud;
 use App\Models\SolicitudActa;
+use App\Models\SolicitudCertificado;
 use App\Models\SolicitudSubsanacion;
 use App\Models\Subsanacion;
 use App\Models\TipoActa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class SolicitudController extends Controller
 {
@@ -380,6 +383,20 @@ class SolicitudController extends Controller
             },
         ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | INTEGRACIÓN DE CERTIFICADOS HISTÓRICOS
+        |--------------------------------------------------------------------------
+        |
+        | La consulta detallada de certificados se realiza mediante
+        | SolicitudCertificadoController, en una interfaz independiente.
+        |
+        | De esta manera se conservan sus permisos específicos,
+        | la paginación y el historial de vinculaciones sin duplicar
+        | consultas documentales en la vista general de la solicitud.
+        |
+        */
+
         return view(
             'solicitudes.show',
             compact('solicitud')
@@ -394,18 +411,26 @@ class SolicitudController extends Controller
 
     public function edit(Solicitud $solicitud)
     {
-        if (in_array(
-            $solicitud->estado,
-            ['atendida', 'no_localizada'],
-            true
-        )) {
+        /*
+        |--------------------------------------------------------------------------
+        | Verificar estado administrativo
+        |--------------------------------------------------------------------------
+        */
+
+        if (!$this->solicitudEsEditable($solicitud)) {
             return redirect()
                 ->route('solicitudes.show', $solicitud)
                 ->with(
                     'error',
-                    'La solicitud está cerrada. Debe reabrirla antes de modificarla.'
+                    'La solicitud está cerrada o no se encuentra habilitada para edición. Debe verificar su estado antes de modificarla.'
                 );
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Estudiantes disponibles
+        |--------------------------------------------------------------------------
+        */
 
         $estudiantes = Estudiante::query()
             ->where(function ($query) use ($solicitud) {
@@ -423,6 +448,12 @@ class SolicitudController extends Controller
             ->orderBy('nombres')
             ->get();
 
+        /*
+        |--------------------------------------------------------------------------
+        | Instituciones educativas disponibles
+        |--------------------------------------------------------------------------
+        */
+
         $instituciones = InstitucionEducativa::query()
             ->where(function ($query) use ($solicitud) {
                 $query->where('activo', true);
@@ -436,6 +467,12 @@ class SolicitudController extends Controller
             })
             ->orderBy('nombre')
             ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Niveles educativos disponibles
+        |--------------------------------------------------------------------------
+        */
 
         $niveles = Nivel::query()
             ->where(function ($query) use ($solicitud) {
@@ -474,22 +511,36 @@ class SolicitudController extends Controller
     ) {
         return DB::transaction(function () use ($request, $solicitud) {
 
+            /*
+            |--------------------------------------------------------------------------
+            | Bloquear solicitud durante la actualización
+            |--------------------------------------------------------------------------
+            */
+
             $actual = Solicitud::query()
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (in_array(
-                $actual->estado,
-                ['atendida', 'no_localizada'],
-                true
-            )) {
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar estado administrativo actualizado
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$this->solicitudEsEditable($actual)) {
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'La solicitud está cerrada. Debe reabrirla antes de modificarla.'
+                        'La solicitud está cerrada o no se encuentra habilitada para edición. Debe verificar su estado antes de modificarla.'
                     );
             }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Definir campos identificados
+            |--------------------------------------------------------------------------
+            */
 
             $campos = [
                 'estudiante_id' => [
@@ -507,6 +558,12 @@ class SolicitudController extends Controller
                     'Nivel identificado',
                 ],
             ];
+
+            /*
+            |--------------------------------------------------------------------------
+            | Construir reglas de validación
+            |--------------------------------------------------------------------------
+            */
 
             $reglas = [];
             $mensajes = [];
@@ -547,10 +604,39 @@ class SolicitudController extends Controller
                     ' no existe o está inactivo.';
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | Validar información recibida
+            |--------------------------------------------------------------------------
+            */
+
             $datos = $request->validate(
                 $reglas,
                 $mensajes
             );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Normalizar registros identificados
+            |--------------------------------------------------------------------------
+            */
+
+            $nuevosRegistros = [];
+
+            foreach ($campos as $campo => [$tabla, $etiqueta]) {
+
+                $nuevosRegistros[$campo] =
+                    $datos[$campo] === null
+                        ? null
+                        : (int) $datos[$campo];
+
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Identificar cambios solicitados
+            |--------------------------------------------------------------------------
+            */
 
             $cambios = [];
 
@@ -558,15 +644,13 @@ class SolicitudController extends Controller
 
                 $anterior = $actual->getAttribute($campo);
 
-                $nuevo = $datos[$campo] === null
+                $anteriorNormalizado = $anterior === null
                     ? null
-                    : (int) $datos[$campo];
+                    : (int) $anterior;
 
-                if (
-                    ($anterior === null ? null : (int) $anterior)
-                    !== $nuevo
-                ) {
-                    $actual->setAttribute($campo, $nuevo);
+                $nuevo = $nuevosRegistros[$campo];
+
+                if ($anteriorNormalizado !== $nuevo) {
 
                     $cambios[] = sprintf(
                         '%s: %s → %s',
@@ -583,6 +667,12 @@ class SolicitudController extends Controller
                 }
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | Evitar actualizaciones innecesarias
+            |--------------------------------------------------------------------------
+            */
+
             if ($cambios === []) {
                 return redirect()
                     ->route('solicitudes.show', $actual)
@@ -592,8 +682,57 @@ class SolicitudController extends Controller
                     );
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | VALIDAR COMPATIBILIDAD CON CERTIFICADOS HISTÓRICOS
+            |--------------------------------------------------------------------------
+            |
+            | Los registros identificados no deben entrar en conflicto
+            | con los certificados que mantienen una vinculación activa.
+            |
+            | La validación se realiza dentro de la misma transacción
+            | y antes de modificar los atributos de la solicitud.
+            |
+            | No se desactivan automáticamente vinculaciones ni se
+            | modifican los certificados originales.
+            |
+            */
+
+            $this->validarCompatibilidadCertificados(
+                $actual,
+                $nuevosRegistros
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Aplicar cambios validados
+            |--------------------------------------------------------------------------
+            */
+
+            foreach ($nuevosRegistros as $campo => $nuevo) {
+
+                $actual->setAttribute(
+                    $campo,
+                    $nuevo
+                );
+
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Actualizar auditoría
+            |--------------------------------------------------------------------------
+            */
+
             $actual->updated_by = auth()->id();
+
             $actual->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Registrar cambios en el historial
+            |--------------------------------------------------------------------------
+            */
 
             EventoSolicitud::create([
                 'solicitud_id' => $actual->id,
@@ -609,6 +748,12 @@ class SolicitudController extends Controller
                 'fecha' => now(),
             ]);
 
+            /*
+            |--------------------------------------------------------------------------
+            | Regresar al detalle de la solicitud
+            |--------------------------------------------------------------------------
+            */
+
             return redirect()
                 ->route('solicitudes.show', $actual)
                 ->with(
@@ -617,8 +762,7 @@ class SolicitudController extends Controller
                 );
         });
     }
-
-    /*
+        /*
     |--------------------------------------------------------------------------
     | REGISTRAR OBSERVACIONES DE SEGUIMIENTO
     |--------------------------------------------------------------------------
@@ -659,16 +803,12 @@ class SolicitudController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (!in_array(
-                $actual->estado,
-                ['en_busqueda', 'observada'],
-                true
-            )) {
+            if (!$this->solicitudEsEditable($actual)) {
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'No se pueden registrar observaciones en una solicitud cerrada. Debe reabrirla primero.'
+                        'No se pueden registrar observaciones en una solicitud cerrada o que no se encuentre habilitada para seguimiento. Verifique su estado administrativo.'
                     );
             }
 
@@ -751,16 +891,12 @@ class SolicitudController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (!in_array(
-                $actual->estado,
-                ['en_busqueda', 'observada'],
-                true
-            )) {
+            if (!$this->solicitudEsEditable($actual)) {
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'La solicitud está cerrada. Debe reabrirla antes de cambiar su estado.'
+                        'La solicitud está cerrada o no se encuentra habilitada para cambios de estado. Verifique su estado administrativo.'
                     );
             }
 
@@ -859,20 +995,33 @@ class SolicitudController extends Controller
 
         return DB::transaction(function () use ($datos, $solicitud) {
 
+            /*
+            |--------------------------------------------------------------------------
+            | Bloqueo administrativo de la solicitud
+            |--------------------------------------------------------------------------
+            |
+            | El bloqueo permite coordinar el cierre con las operaciones
+            | de actualización y vinculación documental que utilizan
+            | el mismo registro de solicitud dentro de una transacción.
+            |
+            */
+
             $actual = Solicitud::query()
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (!in_array(
-                $actual->estado,
-                ['en_busqueda', 'observada'],
-                true
-            )) {
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar condiciones de cierre
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$this->solicitudEsEditable($actual)) {
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'La solicitud ya se encuentra cerrada. No puede cerrarse nuevamente.'
+                        'La solicitud ya se encuentra cerrada o presenta una condición administrativa que impide realizar el cierre.'
                     );
             }
 
@@ -881,12 +1030,37 @@ class SolicitudController extends Controller
             $respuesta = trim($datos['respuesta']);
             $fechaCierre = now();
 
+            /*
+            |--------------------------------------------------------------------------
+            | Conservación de documentos vinculados
+            |--------------------------------------------------------------------------
+            |
+            | El cierre administrativo no elimina, desactiva ni modifica
+            | las vinculaciones de actas históricas, subsanaciones
+            | y certificados históricos.
+            |
+            | Los documentos originales, sus registros académicos,
+            | archivos digitalizados y ubicaciones físicas permanecen
+            | disponibles de acuerdo con los permisos correspondientes.
+            |
+            | No se exige una cantidad mínima de documentos vinculados
+            | para efectuar el cierre, conservando las reglas
+            | administrativas existentes.
+            |
+            */
+
             $actual->estado = $estadoNuevo;
             $actual->respuesta = $respuesta;
             $actual->fecha_cierre = $fechaCierre;
             $actual->updated_by = auth()->id();
             $actual->updated_at = $fechaCierre;
             $actual->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Registrar cierre en el historial de atención
+            |--------------------------------------------------------------------------
+            */
 
             EventoSolicitud::create([
                 'solicitud_id' => $actual->id,
@@ -950,9 +1124,21 @@ class SolicitudController extends Controller
 
         return DB::transaction(function () use ($datos, $solicitud) {
 
+            /*
+            |--------------------------------------------------------------------------
+            | Bloquear solicitud durante la reapertura
+            |--------------------------------------------------------------------------
+            */
+
             $actual = Solicitud::query()
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
+
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar que la solicitud se encuentre cerrada
+            |--------------------------------------------------------------------------
+            */
 
             if (!in_array(
                 $actual->estado,
@@ -971,6 +1157,12 @@ class SolicitudController extends Controller
             $motivo = trim($datos['motivo_reapertura']);
             $fechaReapertura = now();
 
+            /*
+            |--------------------------------------------------------------------------
+            | Registrar reapertura en el historial
+            |--------------------------------------------------------------------------
+            */
+
             EventoSolicitud::create([
                 'solicitud_id' => $actual->id,
                 'usuario_id' => auth()->id(),
@@ -981,12 +1173,42 @@ class SolicitudController extends Controller
                 'fecha' => $fechaReapertura,
             ]);
 
+            /*
+            |--------------------------------------------------------------------------
+            | Restablecer condiciones administrativas
+            |--------------------------------------------------------------------------
+            |
+            | La respuesta y fecha del cierre anterior se retiran
+            | de la ficha vigente de la solicitud.
+            |
+            | El evento de cierre anterior permanece registrado
+            | en el historial de atención.
+            |
+            */
+
             $actual->estado = 'en_busqueda';
             $actual->respuesta = null;
             $actual->fecha_cierre = null;
             $actual->updated_by = auth()->id();
             $actual->updated_at = $fechaReapertura;
             $actual->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Conservación de vinculaciones documentales
+            |--------------------------------------------------------------------------
+            |
+            | Las actas, subsanaciones y certificados históricos
+            | conservan el estado de sus vinculaciones.
+            |
+            | La reapertura no reactiva automáticamente vínculos
+            | previamente desactivados.
+            |
+            | Las operaciones posteriores de vinculación,
+            | reactivación y desvinculación deberán cumplir
+            | los permisos y validaciones correspondientes.
+            |
+            */
 
             return redirect()
                 ->route('solicitudes.show', $actual)
@@ -996,8 +1218,7 @@ class SolicitudController extends Controller
                 );
         });
     }
-
-    /*
+        /*
     |--------------------------------------------------------------------------
     | MÓDULO 7.21 - BÚSQUEDA DE ACTAS HISTÓRICAS
     |--------------------------------------------------------------------------
@@ -1014,12 +1235,12 @@ class SolicitudController extends Controller
             403
         );
 
-        if (!$solicitud->estaAbierta()) {
+        if (!$this->solicitudEsEditable($solicitud)) {
             return redirect()
                 ->route('solicitudes.show', $solicitud)
                 ->with(
                     'error',
-                    'La solicitud está cerrada. Debe reabrirla antes de vincular actas.'
+                    'La solicitud está cerrada o no se encuentra habilitada para vincular actas. Verifique su estado administrativo.'
                 );
         }
 
@@ -1101,7 +1322,11 @@ class SolicitudController extends Controller
                 'ubicacion',
             ]);
 
-        // Búsqueda general.
+        /*
+        |--------------------------------------------------------------------------
+        | Búsqueda general
+        |--------------------------------------------------------------------------
+        */
 
         if ($filtros['buscar'] !== '') {
 
@@ -1139,7 +1364,11 @@ class SolicitudController extends Controller
             });
         }
 
-        // Búsqueda por estudiante.
+        /*
+        |--------------------------------------------------------------------------
+        | Búsqueda por estudiante
+        |--------------------------------------------------------------------------
+        */
 
         if ($filtros['estudiante'] !== '') {
 
@@ -1187,7 +1416,11 @@ class SolicitudController extends Controller
             );
         }
 
-        // Filtros académicos y documentales.
+        /*
+        |--------------------------------------------------------------------------
+        | Filtros académicos y documentales
+        |--------------------------------------------------------------------------
+        */
 
         foreach ([
             'institucion_educativa_id',
@@ -1205,11 +1438,23 @@ class SolicitudController extends Controller
             }
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | Resultados paginados
+        |--------------------------------------------------------------------------
+        */
+
         $actas = $query
             ->orderByDesc('actas.anio')
             ->orderByDesc('actas.id')
             ->paginate(15)
             ->withQueryString();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Identificar vinculaciones existentes
+        |--------------------------------------------------------------------------
+        */
 
         $vinculos = SolicitudActa::query()
             ->where('solicitud_id', $solicitud->id)
@@ -1219,6 +1464,12 @@ class SolicitudController extends Controller
             )
             ->get()
             ->keyBy('acta_id');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Catálogos para los filtros
+        |--------------------------------------------------------------------------
+        */
 
         $instituciones = InstitucionEducativa::query()
             ->orderBy('nombre')
@@ -1235,6 +1486,12 @@ class SolicitudController extends Controller
         $tiposActa = TipoActa::query()
             ->orderBy('nombre')
             ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Mostrar interfaz de selección
+        |--------------------------------------------------------------------------
+        */
 
         return view(
             'solicitudes.actas',
@@ -1298,18 +1555,36 @@ class SolicitudController extends Controller
 
         return DB::transaction(function () use ($datos, $solicitud) {
 
+            /*
+            |--------------------------------------------------------------------------
+            | Bloquear solicitud durante la vinculación
+            |--------------------------------------------------------------------------
+            */
+
             $actual = Solicitud::query()
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (!$actual->estaAbierta()) {
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar estado administrativo
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$this->solicitudEsEditable($actual)) {
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'No se pueden vincular actas a una solicitud cerrada.'
+                        'No se pueden vincular actas a una solicitud cerrada o que no se encuentre habilitada para modificaciones.'
                     );
             }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar existencia y estado del acta
+            |--------------------------------------------------------------------------
+            */
 
             $acta = Acta::query()
                 ->where('id', $datos['acta_id'])
@@ -1326,11 +1601,23 @@ class SolicitudController extends Controller
                     );
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | Buscar vinculación existente
+            |--------------------------------------------------------------------------
+            */
+
             $vinculo = SolicitudActa::query()
                 ->where('solicitud_id', $actual->id)
                 ->where('acta_id', $acta->id)
                 ->lockForUpdate()
                 ->first();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Normalizar observaciones
+            |--------------------------------------------------------------------------
+            */
 
             $observaciones = trim(
                 $datos['observaciones_vinculo'] ?? ''
@@ -1343,6 +1630,12 @@ class SolicitudController extends Controller
             $usuarioId = auth()->id();
             $fechaEvento = now();
 
+            /*
+            |--------------------------------------------------------------------------
+            | Evitar vinculaciones duplicadas
+            |--------------------------------------------------------------------------
+            */
+
             if ($vinculo && $vinculo->activo) {
                 return redirect()
                     ->route('solicitudes.actas.buscar', $actual)
@@ -1352,12 +1645,24 @@ class SolicitudController extends Controller
                     );
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | Preparar identificación para el historial
+            |--------------------------------------------------------------------------
+            */
+
             $identificacionActa = sprintf(
                 'Acta ID %s | Número: %s | Año: %s',
                 $acta->id,
                 $acta->numero_acta ?: 'Sin número',
                 $acta->anio ?? 'No precisado'
             );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Reactivar vinculación existente
+            |--------------------------------------------------------------------------
+            */
 
             if ($vinculo) {
 
@@ -1393,6 +1698,12 @@ class SolicitudController extends Controller
 
             } else {
 
+                /*
+                |--------------------------------------------------------------------------
+                | Crear nueva vinculación
+                |--------------------------------------------------------------------------
+                */
+
                 $vinculo = SolicitudActa::create([
                     'solicitud_id' => $actual->id,
                     'acta_id' => $acta->id,
@@ -1412,11 +1723,23 @@ class SolicitudController extends Controller
                     'El acta histórica fue vinculada correctamente.';
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | Incorporar observaciones al historial
+            |--------------------------------------------------------------------------
+            */
+
             if ($vinculo->observaciones !== null) {
                 $detalleEvento .=
                     "\nObservaciones del vínculo: " .
                     $vinculo->observaciones;
             }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Registrar evento documental
+            |--------------------------------------------------------------------------
+            */
 
             EventoSolicitud::create([
                 'solicitud_id' => $actual->id,
@@ -1428,9 +1751,21 @@ class SolicitudController extends Controller
                 'fecha' => $fechaEvento,
             ]);
 
+            /*
+            |--------------------------------------------------------------------------
+            | Actualizar auditoría de la solicitud
+            |--------------------------------------------------------------------------
+            */
+
             $actual->updated_by = $usuarioId;
             $actual->updated_at = $fechaEvento;
             $actual->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Regresar al detalle de la solicitud
+            |--------------------------------------------------------------------------
+            */
 
             return redirect()
                 ->route('solicitudes.show', $actual)
@@ -1477,23 +1812,47 @@ class SolicitudController extends Controller
             $solicitudActa
         ) {
 
+            /*
+            |--------------------------------------------------------------------------
+            | Bloquear solicitud durante la desvinculación
+            |--------------------------------------------------------------------------
+            */
+
             $actual = Solicitud::query()
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (!$actual->estaAbierta()) {
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar estado administrativo
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$this->solicitudEsEditable($actual)) {
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'No se pueden desvincular actas de una solicitud cerrada.'
+                        'No se pueden desvincular actas de una solicitud cerrada o que no se encuentre habilitada para modificaciones.'
                     );
             }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar pertenencia de la vinculación
+            |--------------------------------------------------------------------------
+            */
 
             $vinculo = SolicitudActa::query()
                 ->where('solicitud_id', $actual->id)
                 ->lockForUpdate()
                 ->findOrFail($solicitudActa->id);
+
+            /*
+            |--------------------------------------------------------------------------
+            | Evitar desvinculaciones duplicadas
+            |--------------------------------------------------------------------------
+            */
 
             if (!$vinculo->activo) {
                 return redirect()
@@ -1503,6 +1862,12 @@ class SolicitudController extends Controller
                         'El acta ya se encuentra desvinculada de esta solicitud.'
                     );
             }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Obtener información documental
+            |--------------------------------------------------------------------------
+            */
 
             $acta = $vinculo->acta;
 
@@ -1520,9 +1885,26 @@ class SolicitudController extends Controller
             $usuarioId = auth()->id();
             $fechaEvento = now();
 
+            /*
+            |--------------------------------------------------------------------------
+            | Desactivar únicamente la vinculación
+            |--------------------------------------------------------------------------
+            |
+            | No se elimina el acta original ni se modifican sus
+            | estudiantes, registros académicos, digitalizaciones,
+            | ubicaciones físicas o certificados relacionados.
+            |
+            */
+
             $vinculo->activo = false;
             $vinculo->updated_by = $usuarioId;
             $vinculo->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Preparar detalle del historial
+            |--------------------------------------------------------------------------
+            */
 
             $detalleEvento =
                 'Se desvinculó un acta histórica de la solicitud. ' .
@@ -1539,6 +1921,12 @@ class SolicitudController extends Controller
                     $vinculo->observaciones;
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | Registrar evento de desvinculación
+            |--------------------------------------------------------------------------
+            */
+
             EventoSolicitud::create([
                 'solicitud_id' => $actual->id,
                 'usuario_id' => $usuarioId,
@@ -1549,9 +1937,21 @@ class SolicitudController extends Controller
                 'fecha' => $fechaEvento,
             ]);
 
+            /*
+            |--------------------------------------------------------------------------
+            | Actualizar auditoría de la solicitud
+            |--------------------------------------------------------------------------
+            */
+
             $actual->updated_by = $usuarioId;
             $actual->updated_at = $fechaEvento;
             $actual->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Regresar al detalle de la solicitud
+            |--------------------------------------------------------------------------
+            */
 
             return redirect()
                 ->route('solicitudes.show', $actual)
@@ -1561,8 +1961,7 @@ class SolicitudController extends Controller
                 );
         });
     }
-
-    /*
+        /*
     |--------------------------------------------------------------------------
     | MÓDULO 7.22 - BÚSQUEDA DE SUBSANACIONES
     |--------------------------------------------------------------------------
@@ -1589,12 +1988,12 @@ class SolicitudController extends Controller
             403
         );
 
-        if (!$solicitud->estaAbierta()) {
+        if (!$this->solicitudEsEditable($solicitud)) {
             return redirect()
                 ->route('solicitudes.show', $solicitud)
                 ->with(
                     'error',
-                    'La solicitud está cerrada. Debe reabrirla antes de vincular subsanaciones.'
+                    'La solicitud está cerrada o no se encuentra habilitada para vincular subsanaciones. Verifique su estado administrativo.'
                 );
         }
 
@@ -1619,15 +2018,11 @@ class SolicitudController extends Controller
         $datos = $request->validate(
             [
                 'buscar' => [
-                    'nullable',
-                    'string',
-                    'max:250',
+                    'nullable', 'string', 'max:250',
                 ],
 
                 'estudiante' => [
-                    'nullable',
-                    'string',
-                    'max:250',
+                    'nullable', 'string', 'max:250',
                 ],
 
                 'institucion_educativa_id' => [
@@ -2185,13 +2580,13 @@ class SolicitudController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (!$actual->estaAbierta()) {
+            if (!$this->solicitudEsEditable($actual)) {
 
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'No se pueden vincular subsanaciones a una solicitud cerrada.'
+                        'No se pueden vincular subsanaciones a una solicitud cerrada o que no se encuentre habilitada para modificaciones.'
                     );
             }
 
@@ -2537,13 +2932,13 @@ class SolicitudController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($solicitud->id);
 
-            if (!$actual->estaAbierta()) {
+            if (!$this->solicitudEsEditable($actual)) {
 
                 return redirect()
                     ->route('solicitudes.show', $actual)
                     ->with(
                         'error',
-                        'No se pueden desvincular subsanaciones de una solicitud cerrada.'
+                        'No se pueden desvincular subsanaciones de una solicitud cerrada o que no se encuentre habilitada para modificaciones.'
                     );
             }
 
@@ -2720,5 +3115,241 @@ class SolicitudController extends Controller
                     'La subsanación fue desvinculada correctamente. El registro original permanece en SIGLAC.'
                 );
         });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MÉTODOS AUXILIARES DE PROTECCIÓN ADMINISTRATIVA
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Determinar si una solicitud se encuentra habilitada
+     * para modificaciones administrativas y documentales.
+     *
+     * Una solicitud editable debe encontrarse en estado
+     * En búsqueda u Observada y no tener fecha de cierre.
+     */
+    private function solicitudEsEditable(
+        Solicitud $solicitud
+    ): bool {
+        return in_array(
+            $solicitud->estado,
+            [
+                'en_busqueda',
+                'observada',
+            ],
+            true
+        ) && $solicitud->fecha_cierre === null;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDACIÓN DE COMPATIBILIDAD CON CERTIFICADOS HISTÓRICOS
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Verificar que los nuevos registros identificados de una
+     * solicitud sean compatibles con sus certificados vinculados.
+     *
+     * Este método debe ejecutarse dentro de una transacción,
+     * después de bloquear el registro de la solicitud.
+     *
+     * No modifica certificados ni desactiva vinculaciones.
+     *
+     * @throws ValidationException
+     */
+    private function validarCompatibilidadCertificados(
+        Solicitud $solicitud,
+        array $nuevosRegistros
+    ): void {
+        /*
+        |--------------------------------------------------------------------------
+        | Recuperar vinculaciones activas
+        |--------------------------------------------------------------------------
+        |
+        | Los vínculos inactivos forman parte del historial
+        | y no restringen la actualización de la solicitud.
+        |
+        */
+
+        $vinculos = SolicitudCertificado::query()
+            ->where(
+                'solicitud_id',
+                $solicitud->id
+            )
+            ->where(
+                'activo',
+                true
+            )
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Permitir actualización cuando no existen vínculos activos
+        |--------------------------------------------------------------------------
+        */
+
+        if ($vinculos->isEmpty()) {
+            return;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Identificar certificados vinculados
+        |--------------------------------------------------------------------------
+        */
+
+        $certificadoIds = $vinculos
+            ->pluck('certificado_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Recuperar y bloquear certificados originales
+        |--------------------------------------------------------------------------
+        |
+        | Se consideran todos los certificados que mantienen
+        | una vinculación activa, incluso si el certificado
+        | original fue posteriormente desactivado.
+        |
+        | No se modifica el estado del documento original.
+        |
+        */
+
+        $certificados = Certificado::query()
+            ->whereIn(
+                'id',
+                $certificadoIds
+            )
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Definir campos de correspondencia
+        |--------------------------------------------------------------------------
+        */
+
+        $campos = [
+            'estudiante_id' =>
+                'estudiante identificado',
+
+            'institucion_educativa_id' =>
+                'institución educativa identificada',
+
+            'nivel_id' =>
+                'nivel educativo identificado',
+        ];
+
+        $errores = [];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Validar cada certificado vinculado
+        |--------------------------------------------------------------------------
+        */
+
+        foreach ($vinculos as $vinculo) {
+
+            $certificado = $certificados->get(
+                $vinculo->certificado_id
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Verificar integridad referencial
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$certificado) {
+
+                throw ValidationException::withMessages([
+                    'estudiante_id' =>
+                        'Existe una vinculación documental cuyo certificado original no pudo ser localizado. Debe revisarse la integridad de la solicitud antes de actualizar sus registros identificados.',
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Comparar registros identificados
+            |--------------------------------------------------------------------------
+            */
+
+            foreach ($campos as $campo => $etiqueta) {
+
+                $nuevo = $nuevosRegistros[$campo] ?? null;
+
+                /*
+                |--------------------------------------------------------------------------
+                | Los campos sin identificar no imponen restricciones
+                |--------------------------------------------------------------------------
+                */
+
+                if ($nuevo === null) {
+                    continue;
+                }
+
+                $valorCertificado = $certificado
+                    ->getAttribute($campo);
+
+                /*
+                |--------------------------------------------------------------------------
+                | Verificar coincidencia
+                |--------------------------------------------------------------------------
+                |
+                | Si la solicitud tiene un registro identificado,
+                | el certificado debe contener el mismo identificador.
+                |
+                | Un valor nulo en el certificado no constituye
+                | una coincidencia con un registro identificado.
+                |
+                */
+
+                if (
+                    $valorCertificado === null
+                    || (int) $valorCertificado !== (int) $nuevo
+                ) {
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Registrar incompatibilidad sin exponer datos académicos
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $errores[$campo] =
+                        'El registro seleccionado para ' .
+                        $etiqueta .
+                        ' no es compatible con uno o más certificados históricos vinculados a esta solicitud. Revise las vinculaciones documentales antes de continuar.';
+                }
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Impedir actualización incompatible
+        |--------------------------------------------------------------------------
+        |
+        | La excepción interrumpe la actualización y permite
+        | que Laravel presente los mensajes de validación.
+        |
+        | La transacción revierte cualquier modificación
+        | que pudiera haberse realizado durante la operación.
+        |
+        */
+
+        if ($errores !== []) {
+
+            throw ValidationException::withMessages(
+                $errores
+            );
+        }
     }
 }

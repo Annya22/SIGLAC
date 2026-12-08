@@ -26,6 +26,7 @@ class ReporteController extends Controller
         'tiempos' => 'Reporte de tiempos de atención',
         'ubicaciones' => 'Reporte de ubicación física documental',
         'digitalizaciones' => 'Reporte de digitalización documental',
+        'certificados' => 'Reporte de certificados históricos',
     ];
 
     private const FORMATOS_EXPORTACION = [
@@ -69,6 +70,9 @@ class ReporteController extends Controller
                 ReporteService::ESTADOS_SOLICITUD,
 
             'puedeExportar' => $this->puedeExportar(),
+
+            'puedeConsultarCertificados' =>
+                $this->puedeConsultarCertificados(),
         ]);
     }
 
@@ -163,6 +167,21 @@ class ReporteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | R08 - REPORTE DE CERTIFICADOS HISTÓRICOS
+    |--------------------------------------------------------------------------
+    */
+
+    public function certificados(
+        Request $request
+    ): View {
+        return $this->consultarReporte(
+            $request,
+            'certificados'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | EXPORTACIÓN DE REPORTES CSV Y PDF
     |--------------------------------------------------------------------------
     */
@@ -193,6 +212,20 @@ class ReporteController extends Controller
             ),
             404,
             'El formato de exportación no está disponible.'
+        );
+
+        $this->autorizarTipoReporte($tipo);
+
+        /*
+         * La exportación de certificados permanecerá
+         * deshabilitada hasta completar su integración
+         * en el servicio de exportación y las vistas PDF.
+         */
+
+        abort_if(
+            $tipo === 'certificados',
+            403,
+            'La exportación de certificados históricos todavía no está habilitada.'
         );
 
         /*
@@ -230,6 +263,8 @@ class ReporteController extends Controller
 
         $this->autorizarConsulta();
 
+        $this->autorizarTipoReporte($tipo);
+
         $datos = $this->prepararReporte(
             $request,
             $tipo
@@ -244,7 +279,8 @@ class ReporteController extends Controller
             self::TITULOS[$tipo],
             $datos['reporte'],
             $datos['filtros'],
-            $catalogos
+            $catalogos,
+            $tipo
         );
     }
 
@@ -306,6 +342,7 @@ class ReporteController extends Controller
                     'actas',
                     'subsanaciones',
                     'digitalizaciones',
+                    'certificados',
                 ],
                 true
             )
@@ -360,6 +397,11 @@ class ReporteController extends Controller
                     $filtros
                 ),
 
+            'certificados' =>
+                $this->reporteService->certificados(
+                    $filtros
+                ),
+
             default => abort(404),
         };
 
@@ -380,7 +422,8 @@ class ReporteController extends Controller
         string $titulo,
         array $reporte,
         array $filtros,
-        array $catalogos = []
+        array $catalogos = [],
+        ?string $tipo = null
     ): View {
 
         $registros = $reporte['consulta']
@@ -404,7 +447,11 @@ class ReporteController extends Controller
                 ReporteService::ESTADOS_SOLICITUD,
 
             'puedeExportar' =>
-                $this->puedeExportar(),
+                $this->puedeExportar()
+                && $tipo !== 'certificados',
+
+            'puedeConsultarCertificados' =>
+                $this->puedeConsultarCertificados(),
         ]);
     }
 
@@ -423,6 +470,27 @@ class ReporteController extends Controller
             403,
             'No tiene permisos para consultar los reportes de SIGLAC.'
         );
+    }
+
+    private function puedeConsultarCertificados(): bool
+    {
+        $usuario = auth()->user();
+
+        return $usuario !== null
+            && $usuario->hasPermission('reportes.ver')
+            && $usuario->hasPermission('certificados.ver');
+    }
+
+    private function autorizarTipoReporte(
+        string $tipo
+    ): void {
+        if ($tipo === 'certificados') {
+            abort_unless(
+                $this->puedeConsultarCertificados(),
+                403,
+                'No tiene permisos para consultar los reportes de certificados históricos.'
+            );
+        }
     }
 
     private function puedeExportar(): bool
@@ -484,6 +552,12 @@ class ReporteController extends Controller
                 $this->reglasEstadoRegistro(),
                 $this->reglasFechas(),
                 $this->reglasDigitalizaciones()
+            ),
+
+            'certificados' => array_merge(
+                $this->reglasCertificados(),
+                $this->reglasEstadoRegistro(),
+                $this->reglasFechas()
             ),
 
             default => [],
@@ -886,6 +960,41 @@ class ReporteController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | REGLAS DE CERTIFICADOS HISTÓRICOS
+    |--------------------------------------------------------------------------
+    |
+    | Se conservan únicamente los filtros implementados
+    | en el método certificados() de ReporteService.
+    |
+    | Los años corresponden a períodos académicos.
+    | Las fechas corresponden a la emisión del certificado.
+    |
+    */
+
+    private function reglasCertificados(): array
+    {
+        $academicas = $this->reglasAcademicas();
+
+        unset(
+            $academicas['tipo_acta_id']
+        );
+
+        $ubicacion = $this->reglasUbicacion();
+
+        unset(
+            $ubicacion['ambiente'],
+            $ubicacion['estante'],
+            $ubicacion['caja']
+        );
+
+        return array_merge(
+            $academicas,
+            $ubicacion
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | SELECCIÓN DE CATÁLOGOS POR REPORTE
     |--------------------------------------------------------------------------
     */
@@ -921,6 +1030,11 @@ class ReporteController extends Controller
                 $this->catalogosAcademicos(),
                 $this->catalogoEstadosRegistro(),
                 $this->catalogosDigitalizaciones()
+            ),
+
+            'certificados' => array_merge(
+                $this->catalogosCertificados(),
+                $this->catalogoEstadosRegistro()
             ),
 
             default => [],
@@ -1133,6 +1247,36 @@ class ReporteController extends Controller
                     'digitalizaciones',
                     'estado_revision'
                 ),
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CATÁLOGOS DE CERTIFICADOS HISTÓRICOS
+    |--------------------------------------------------------------------------
+    */
+
+    private function catalogosCertificados(): array
+    {
+        $academicos = $this->catalogosAcademicos();
+
+        $ubicaciones = $this->catalogosUbicacion();
+
+        return [
+            'instituciones' =>
+                $academicos['instituciones'],
+
+            'niveles' =>
+                $academicos['niveles'],
+
+            'grados' =>
+                $academicos['grados'],
+
+            'ubicaciones' =>
+                $ubicaciones['ubicaciones'],
+
+            'condiciones_ubicacion' =>
+                $ubicaciones['condiciones_ubicacion'],
         ];
     }
 
